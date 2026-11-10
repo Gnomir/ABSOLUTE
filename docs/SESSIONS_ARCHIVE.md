@@ -1,8 +1,63 @@
 # SESSIONS_ARCHIVE.md
 
-Повна історія сесій розробки A.B.S.O.L.U.T.E. (сесії 5–243).
+Повна історія сесій розробки A.B.S.O.L.U.T.E. (сесії 5–244).
 
 **Цей файл не імпортується автоматично в CLAUDE.md** — читайте його вручну (`@docs/SESSIONS_ARCHIVE.md`) лише коли потрібен історичний контекст конкретної сесії або фічі. Поточна (остання) сесія завжди є в `CLAUDE.md`.
+
+### ✅ СЕСІЯ 244 — ЗАВЕРШЕНО (24 серпня 2026)
+
+**Тема:** Дуже довга багатонапрямна сесія — holomisha deep-dive, науково-чесний аудит AQUA-дисертації, закриття 5-пунктового Critical-реєстру Papers-vs-Code (місяць тому знайденого), reference-data audit chain (K-97-103), автономний вибір напрямку ("попрацюй самостійно") → систематичний backend-vs-frontend скан medicine-portal (K-104-107), і паралельне AQUA Nano-Core CPU-тренування.
+
+**holomisha — повний прохід по кодовій базі (Кроки 16-23), `docs/reports/THEORETICAL_PARADIGMS_AUDIT_2026-08-24.md`:**
+
+| Задача | Файл | Деталі |
+|--------|------|--------|
+| **"Zero-Trust Handshake" декоратор структурно не може провалитись** | `holomisha` agents layer | Живо застосовано до `coordinate_agents()` — підтверджено |
+| **`QuantumProver` — 99.6% false-negative rate** | `holomisha_psi_rust` | Власна вбудована демка провалює власний тест, але логує галочку |
+| **`linear_math_lib` — заявлений O(√N), виміряний O(N²)** | holomisha core | + 2 stub-функції знайдено |
+| **`DualCoreEngine` — фасад над Rust-інтеграцією** | `server/core/dual_core_engine.py` | Ніколи реально не викликає Rust незалежно від наявності бінарника |
+| **`nova_proof_integration.rs`** | holomisha_psi_rust | Той самий патерн + сфабрикована заява FIPS 203 |
+| **`performance.rs`/`cli.rs`** | holomisha_psi_rust | Єдині 2 реально чесні файли всього треду — `performance.rs` реально міряє залізо, `cli.rs` — найсильніший user-facing доказ |
+
+**AQUA-дисертація — 3 живі корекції, `docs/reports/AQUA_DOCTORAL_DISSERTATION_2026.md`:**
+
+| Задача | Деталі |
+|--------|--------|
+| **§5.4 PagedGroverCache "497×"** | Заявлене прискорення ніде не відтворюється — реальний бенчмарк (3 незалежні прогони: 04.08, 24.08 ранок, 24.08 вдень) стабільно показує **9-45× ПОВІЛЬНІШЕ**, не швидше |
+| **§6.3 N-Annealing** | Дисертація описувала дискретний "boundary pointer", реальний `core/n_annealing.py` — безперервні sigmoid-маски (пізніша свідома корекція автора); ризик runtime QR-декомпозиції з Remark 6.1 підтверджено живим у коді |
+| **§9.4 "GO 48×" вердикт** | Суперечив власній корекції §5.4 — виправлено на "теоретична стеля, не досягнутий результат" |
+| **§4.4 QALF backward pass** | Перевірено, підтверджено точним — фіксу не потрібно |
+
+**Papers-vs-Code Critical-реєстр (5/5 закрито) + reference-data chain (K-97-103):** 5 оригінальних Critical-знахідок (fabricated metric, vaporware, wrong algorithm, financial inaccuracy, strawman) виправлено дописаними корекціями в самих paper-файлах. Окремо: 13 хибних довідкових HF-енергій знайдено й виправлено через `core/reference_hf_energies.py` (єдине канонічне джерело), справжній корінь у живому VQE-пайплайні (MMFF94 псує геометрію двоатомних молекул — виправлено переходом на UFF для N≤2 атомів), 8 хибних потенціалів іонізації + 2 приховані баги в молекулярних формулах. Повна деталь: `docs/reports/REFERENCE_DATA_INTEGRITY_AUDIT_2026-08-24.md`.
+
+**Medicine triptych K-104→K-107 — автономний вибір напрямку, систематичний backend-vs-frontend скан:**
+
+| Задача | Файл | Деталі |
+|--------|------|--------|
+| **K-104: Universal VQE UI** | `medicine-portal/app/(dashboard)/chem/page.tsx` | `POST /pharma/vqe/universal/jobs` (реальний ab-initio SMILES→RDKit→PySCF→OpenFermion→UCCSD пайплайн) мав нуль UI; нова вкладка з polling+результат+історія. Живо: вода, HF/VQE/exact енергії збіглись між curl і браузером |
+| **K-105: Annex IV Gap-Analysis UI** | `medicine-portal/app/(dashboard)/reports/page.tsx` | `GET /compliance/article9/gap-analysis/{id}` (9 розділів регламенту) мав нуль UI — доданий розгортний блок |
+| **K-106: Universal Cascade VALIDATE + захист від дрейфу** | `medicine-portal/app/(dashboard)/screen/page.tsx` | Бракувало режиму VALIDATE в UI (5 реальних режимів, хардкоджено лише 3); додано live-sync з `/templates` |
+| **K-107: Synthesis Executor UI** | `medicine-portal/app/(dashboard)/screen/page.tsx` (новий таб СИНТЕЗ) | `api/routes/synthesis.py` (worklist CSV для Strateos/Emerald, чесна заглушка API-підключення) мав нуль UI |
+
+Кожен K-104-107: живо перевірено на 3 рівнях (docker exec API, `npx tsc --noEmit`, Playwright-клік у реальному браузері з реальними даними) + задокументовано в `audit/findings/K.md` + реферат.
+
+**Комерційна готовність K-108→K-112 — партнер попросив "розкрити потенціал", підняти якість до комерційного продукту:**
+
+| Задача | Деталі |
+|--------|--------|
+| **K-108: 2 застарілі тест-твердження** | Sentinel хардкодив `stage_results == 3` (застаріле з сесії 243's sector_prune); response-model тест стверджував відсутність поля замість `None`. 1223/1229 → **1229/1229** |
+| **K-109: тестова інфраструктура з нуля** | `medicine-portal` мала 0 автотестів на 40+ сторінок — `node --import tsx --test` + `npm test`, 7 тестів на `extractApiError()` |
+| **K-110: відсутні error/404 boundaries** | `(auth)` (login/register/2FA — перше, що бачить кожен користувач) не мала error boundary взагалі; додано + `not-found.tsx` + `global-error.tsx` |
+| **K-111: security-апгрейд Next.js** | `16.2.4→16.3.2` — ~20 реальних high-severity CVE (SSRF, XSS, cache poisoning, DoS) → 0. Повна жива регресія (build+tsc+test+Docker+браузер) |
+| **K-112: security-апгрейд cryptography** | `49.0.0→50.0.0` — єдиний реальний CVE у 192+ Python-пакетах → 0. Побічно знайдено (не виправлено, поза обсягом): постійний `ImportError` в орфанованому `license_server/` |
+
+**AQUA Nano-Core (Lorentz-увага) — CPU-тренування, `experiments/aqua_nano_lorentz/RESULTS.md` Частина 8-11:** реальний баг знайдено й виправлено в антитротлінг-скрипті (ctypes усікав 64-бітний handle без явних `argtypes`/`restype` — `SetProcessInformation` завжди повертав `False`). Після фіксу: throttling дійсно подолано, повні прогони завершуються за десятки хвилин замість 2-4 годин без результату. Частина 8 (N=1000): Gauss-Seidel реально перевершує Jacobi, **вперше перевершує baseline на train** (0.1947 проти 0.269). Частина 9 (N=2000): розрив holdout-vs-baseline звузився до ~4.4% (з ~14.5% на N=1000). Частина 10 (N=4000): розрив звужено до ~1.4%. **Частина 11 (N=6000/1600, повний реальний Tox21, 7678 придатних молекул) — holdout ВПЕРШЕ перевершує baseline** (0.2396 проти ≈0.2564, ~6.6% краще) — гіпотеза "більше реальних даних закриває розрив" підтверджена п'ятим кроком поспіль, тепер із переходом через нуль.
+
+**K-115/K-116 (25.08.2026) — хрест-перевірка власного `scripts/check_production_ready.py` знайшла реальний блокер `/ws/stream`:** K-115 — 4 компаундні баги в самому чекері (застаріле поле з C2 SECURITY httpOnly-cookie фіксу, відсутній cookie jar, `"Bearer None"` завжди "успішний" logout, неправильний шлях `ops_per_sec`). K-116 — реалізовано 2 задекларовані-але-відсутні перевірки (database/websocket); жива перевірка знайшла, що `api/gateway.py`'s `/ws/stream` НІКОЛИ не читав і не передавав ліцензійний ключ у `ws_manager.connect()`, тоді як `api/websocket.py` безумовно вимагає його поза `TEST_MODE` — кожен клієнт, включно з валідним JWT, падав 403 ще до `accept()`. Виправлено + живо підтверджено (`Login`→`Database: connected`→`WebSocket: handshake succeeded`→`Logout`, 0 хибних 429).
+
+**Тест-результати:** усі медичні UI-фікси (K-104-107, K-110) — `npx tsc --noEmit` чисто + живий Playwright-тест з реальними даними. K-108: 1229/1229. K-111/K-112: повна жива регресія без відхилень. Holomisha/AQUA-дисертація/reference-data — документаційні корекції + живі бенчмарки/тести, без регресій код-рівня (крім reference_hf_energies.py/MMFF→UFF, обидва з власними regression-тестами).
+
+---
 
 ### ✅ СЕСІЯ 243 — ЗАВЕРШЕНО (19 серпня 2026)
 
