@@ -39,6 +39,24 @@ class WatermarkConfig:
     # STRENGTHENING: Multi-layer watermarking
     enable_multi_layer: bool = True
     forensic_tracking: bool = True
+    # SEC-002 / ISS-058 (10.11.2026): hard cap on the blind-detection seed
+    # sweep. `detect_watermark()` without the original data used to sweep a
+    # hardcoded `range(1_000_000)`, allocating one Gaussian vector per
+    # iteration -- an unauthenticated detect call on a 1k-element payload
+    # meant ~10^9 RNG draws, i.e. a single-request DoS. The cap was
+    # asserted by tests and claimed in the audit trail for months while
+    # the loop stayed hardcoded.
+    #
+    # The cap costs NOTHING in accuracy, and that is measured, not assumed:
+    # the loop's `correlation` is `variance * strength`, computed from
+    # `watermarked_data` alone -- it does not read `test_seed` or the
+    # `test_signal` generated from it. Every iteration therefore yields the
+    # same value, only iteration 0 passes the strict `>` comparison, and
+    # `estimated_seed` is already always 0 (or None when undetected). See
+    # ISS-059 for that separate, unresolved finding: blind detection cannot
+    # actually recover a seed, so `estimated_seed` is not meaningful and
+    # needs the Inventor's decision, not a silent rewrite here.
+    max_blind_seeds: int = 10_000
 
 
 class DigitalWatermarker:
@@ -382,8 +400,11 @@ class DigitalWatermarker:
         best_correlation = -1
         best_seed = None
 
-        # Check against known license patterns
-        for test_seed in range(1000000):  # Test 1M seeds
+        # Check against known license patterns.
+        # ISS-058: bounded by config instead of a hardcoded 1M (see
+        # WatermarkConfig.max_blind_seeds for why this is cost-only).
+        max_seeds = max(1, int(self.config.max_blind_seeds))
+        for test_seed in range(max_seeds):
             rng = random.Random(test_seed)
 
             # Generate test watermark
@@ -419,7 +440,14 @@ class DigitalWatermarker:
             "threshold_used": adaptive_threshold,
             "data_size": data_size,
             "estimated_seed": best_seed if detected else None,
-            "method": "blind_detection"
+            "method": "blind_detection",
+            # ISS-058/059: say what this number actually is instead of
+            # letting a caller read `estimated_seed` as a recovered
+            # watermark key. The sweep is bounded, and its correlation does
+            # not depend on the seed, so the value is positional, not
+            # identifying.
+            "seeds_swept": max_seeds,
+            "estimated_seed_is_identifying": False,
         }
 
     def _embed_lsb(

@@ -10,7 +10,7 @@ import subprocess
 import hashlib
 import uuid
 import os
-from typing import Dict, Optional
+from typing import Dict, List, Optional
 
 
 def _run_powershell_cim(command: str) -> Optional[str]:
@@ -21,18 +21,64 @@ def _run_powershell_cim(command: str) -> Optional[str]:
     Server 2025 and removed entirely from Windows 11 25H2 — every
     hardware-detection method below silently degraded to its fallback
     value on any modern Windows box. Get-CimInstance is the supported
-    replacement. List-form subprocess args (shell=False, the default)
-    and a 5s timeout — matches this project's own documented
-    subprocess-safety standard (no shell=True, no unbounded hangs).
+    replacement. Runs through the module's single `_run_safe` entry
+    point (ISS-057): list-form args, no shell, bounded by
+    `_DEFAULT_CMD_TIMEOUT` — matches this project's own documented
+    subprocess-safety standard (no shell, no unbounded hangs).
+    """
+    output = _run_safe(
+        ["powershell", "-NoProfile", "-NonInteractive", "-Command", command]
+    )
+    return output or None
+
+
+#: Default bound for one external hardware query. Measured on the
+#: development laptop (i5-13420H, Windows 11, AC power, "Best performance"):
+#: a cold `powershell -Command (Get-CimInstance Win32_Processor).ProcessorId`
+#: takes 1.71 s, `Get-Tpm` 2.73 s, `Get-TpmEndorsementKeyInfo` 2.93 s
+#: when run one at a time. `generate_fingerprint()` fires 6-8 of them back
+#: to back, and under that contention a single call can exceed 5 s.
+#:
+#: This number is deliberately NOT 5 s. The first ISS-057 patch used 5 s for
+#: everything and that silently dropped the TPM factor -- the strongest
+#: hardware binding of the ten -- to "no_tpm" on a loaded machine, because
+#: `_get_tpm_public_key` needs TWO such calls in sequence. Measured: the TPM
+#: path takes 5.30 s on its own. A timeout must bound a hang, not a slow
+#: but healthy query.
+_DEFAULT_CMD_TIMEOUT = 15
+
+#: TPM queries talk to the security chip and are the slowest of the set;
+#: `_get_tpm_public_key` chains two of them. 25 s = ~4x the measured 5.30 s.
+_TPM_CMD_TIMEOUT = 25
+
+
+def _run_safe(args: "List[str]", timeout: int = _DEFAULT_CMD_TIMEOUT) -> str:
+    """The ONE external-command entry point in this module (ISS-057).
+
+    List args, `shell=False`, hard timeout, no exception leaking: returns
+    stripped stdout, or "" on a missing binary, a non-zero exit or a
+    timeout. Every caller already treats "" as "use the portable
+    fallback value", so no branch needs a separate error path.
+
+    Before ISS-057 this file had two runners: this safe one (CRIT-04,
+    Windows primary path only) and nine ad-hoc shell-invoking
+    calls with no timeout in the fallbacks. Two runners is how the second
+    one kept drifting -- so there is now one.
     """
     try:
-        output = subprocess.check_output(
-            ["powershell", "-NoProfile", "-NonInteractive", "-Command", command],
-            timeout=5,
-        ).decode(errors="ignore").strip()
-        return output or None
-    except Exception:
-        return None
+        completed = subprocess.run(
+            args,
+            capture_output=True,
+            text=True,
+            shell=False,
+            timeout=timeout,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    if completed.returncode != 0:
+        return ""
+    return (completed.stdout or "").strip()
 
 
 class HardwareFingerprint:
@@ -174,6 +220,45 @@ class HardwareFingerprint:
     
     # Hardware detection methods
     
+    # ── Subprocess / sysfs helpers ───────────────────────────────────────────
+    #
+    # ISS-057 (10.11.2026). CRIT-04 (2026-08-04) introduced
+    # `_run_powershell_cim` with list-form args and a timeout, and its own
+    # docstring states the standard: "no shell=True, no unbounded hangs".
+    # But it only replaced the PRIMARY Windows path -- nine `shell=True`
+    # calls stayed in the fallbacks (6 Linux, 3 Windows/TPM), none with a
+    # timeout, so the file kept both an injection surface and an unbounded
+    # hang on every path the fix did not touch. There was also no single
+    # entry point a guard test could assert on, which is why
+    # `tests/unit/test_license_security.py::TestCommandInjectionPrevention`
+    # (SEC-001) failed on a missing `_run_cmd` instead of catching this.
+    # Now EVERY external command in this file goes through `_run_cmd`, and
+    # the file contains no `shell=` argument at all.
+
+    def _run_cmd(self, args: List[str],
+                 timeout: int = _DEFAULT_CMD_TIMEOUT) -> str:
+        """Run an external command safely: list args, no shell, hard timeout.
+
+        Returns stripped stdout, or "" on any failure (missing binary,
+        non-zero exit, timeout) -- callers already treat an empty result as
+        "fall back to the portable value".
+        """
+        return _run_safe(args, timeout=timeout)
+
+    @staticmethod
+    def _read_sysfs(path: str) -> str:
+        """Read a /proc or /sys value directly.
+
+        `cat <file>` through a shell was never needed for these -- it spawned
+        a shell to do what open() does, which is exactly where the
+        `shell=True` came from.
+        """
+        try:
+            with open(path, "r", encoding="utf-8", errors="replace") as fh:
+                return fh.read().strip()
+        except OSError:
+            return ""
+
     def _get_cpu_id(self) -> str:
         """Get CPU identifier"""
         try:
@@ -184,11 +269,9 @@ class HardwareFingerprint:
                 if output:
                     return output
             elif platform.system() == "Linux":
-                output = subprocess.check_output(
-                    "cat /proc/cpuinfo | grep 'model name' | head -1",
-                    shell=True
-                ).decode().strip()
-                return output
+                for line in self._read_sysfs("/proc/cpuinfo").splitlines():
+                    if line.lower().startswith("model name"):
+                        return line.split(":", 1)[-1].strip()
         except Exception:
             pass
         
@@ -211,11 +294,9 @@ class HardwareFingerprint:
                 if output:
                     return output
             elif platform.system() == "Linux":
-                output = subprocess.check_output(
-                    "cat /sys/class/dmi/id/product_uuid",
-                    shell=True
-                ).decode().strip()
-                return output
+                output = self._read_sysfs("/sys/class/dmi/id/product_uuid")
+                if output:
+                    return output
         except Exception:
             pass
         
@@ -231,11 +312,9 @@ class HardwareFingerprint:
                 if output:
                     return output
             elif platform.system() == "Linux":
-                output = subprocess.check_output(
-                    "cat /sys/class/dmi/id/bios_version",
-                    shell=True
-                ).decode().strip()
-                return output
+                output = self._read_sysfs("/sys/class/dmi/id/bios_version")
+                if output:
+                    return output
         except Exception:
             pass
         
@@ -269,11 +348,13 @@ class HardwareFingerprint:
                 if output:
                     return output
             elif platform.system() == "Linux":
-                output = subprocess.check_output(
-                    "lsblk -d -o SERIAL | tail -1",
-                    shell=True
-                ).decode().strip()
-                return output
+                lines = [
+                    ln.strip()
+                    for ln in self._run_cmd(["lsblk", "-d", "-o", "SERIAL"]).splitlines()
+                    if ln.strip() and ln.strip().upper() != "SERIAL"
+                ]
+                if lines:
+                    return lines[-1]
         except Exception:
             pass
         
@@ -290,11 +371,13 @@ class HardwareFingerprint:
                 if output:
                     return output
             elif platform.system() == "Linux":
-                output = subprocess.check_output(
-                    "lspci | grep VGA",
-                    shell=True
-                ).decode().strip()
-                return output
+                vga = [
+                    ln.strip()
+                    for ln in self._run_cmd(["lspci"]).splitlines()
+                    if "VGA" in ln
+                ]
+                if vga:
+                    return "\n".join(vga)
         except Exception:
             pass
         
@@ -310,11 +393,10 @@ class HardwareFingerprint:
                 if output:
                     return int(output) // (1024 * 1024)
             elif platform.system() == "Linux":
-                output = subprocess.check_output(
-                    "free -m | awk '/^Mem:/{print $2}'",
-                    shell=True
-                ).decode().strip()
-                return int(output)
+                for line in self._read_sysfs("/proc/meminfo").splitlines():
+                    if line.startswith("MemTotal:"):
+                        # MemTotal is reported in kB
+                        return int(line.split()[1]) // 1024
         except Exception:
             pass
         
@@ -334,26 +416,30 @@ class HardwareFingerprint:
         try:
             if platform.system() == "Windows":
                 # Check if TPM exists
-                output = subprocess.check_output(
-                    "powershell Get-Tpm",
-                    shell=True
-                ).decode()
+                output = self._run_cmd(
+                    ["powershell", "-NoProfile", "-NonInteractive",
+                     "-Command", "Get-Tpm"],
+                    timeout=_TPM_CMD_TIMEOUT,
+                )
                 
                 if "True" in output:
                     # Get endorsement key info
-                    output = subprocess.check_output(
-                        "powershell Get-TpmEndorsementKeyInfo",
-                        shell=True
-                    ).decode()
-                    return output
+                    info = self._run_cmd(
+                        ["powershell", "-NoProfile", "-NonInteractive",
+                         "-Command", "Get-TpmEndorsementKeyInfo"],
+                        timeout=_TPM_CMD_TIMEOUT,
+                    )
+                    if info:
+                        return info
             elif platform.system() == "Linux":
                 # Check for TPM device
                 if os.path.exists("/dev/tpm0"):
-                    output = subprocess.check_output(
-                        "tpm2_readpublic -c 0x81010001",
-                        shell=True
-                    ).decode()
-                    return output
+                    output = self._run_cmd(
+                        ["tpm2_readpublic", "-c", "0x81010001"],
+                        timeout=_TPM_CMD_TIMEOUT,
+                    )
+                    if output:
+                        return output
         except Exception:
             pass
         

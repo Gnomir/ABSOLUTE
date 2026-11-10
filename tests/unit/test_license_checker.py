@@ -53,8 +53,15 @@ class TestIsQuantumEndpoint:
         "/api/v1/chemistry",
         "/api/v1/batch",
         "/api/v1/benchmark",
-        "/api/v1/defense",
-        "/api/v1/defense/trajectory",
+        # ISS-070: /api/v1/defense was removed here, not forgotten.
+        # `api/routes/defense.py` no longer exists and the prefix is gone
+        # from `_is_quantum_endpoint`'s `quantum_paths` — the Inventor
+        # ordered every non-medical domain physically deleted (CLAUDE.md,
+        # 21.09.2026, backups confirmed). This test still asserted the
+        # pre-deletion state, so it demanded that the middleware gate a
+        # domain the project deliberately dropped. Re-adding the prefix to
+        # satisfy it would mean re-introducing defence scope, which is
+        # explicitly forbidden; so the expectation moves instead.
         "/api/v1/pharma",
         "/api/v1/pharma/compound",
         "/api/v1/government",
@@ -164,11 +171,26 @@ class TestLicenseMiddlewareCall:
         call_next.assert_not_called()
 
     def test_disabled_validator_returns_503(self):
-        """When ENABLE_LICENSE_VALIDATION=false, returns 503 (fail closed)."""
+        """When ENABLE_LICENSE_VALIDATION=false, returns 503 (fail closed).
+
+        ISS-070: the path used here was `/api/v1/chemistry`, chosen with the
+        comment "a quantum path NOT in safe_paths". It was later added to
+        `safe_paths` (2026-08-08, dev-mode passthrough for the medicine
+        portal tools), so the request started returning 200 through the
+        passthrough and this test stopped exercising the fail-closed branch
+        at all — it asserted 503 and got 200.
+
+        The branch itself is intact; the probe had drifted onto the wrong
+        path. `/api/v1/optimize` is the core quantum endpoint and is in
+        `quantum_paths` but not in `safe_paths`, so it actually reaches the
+        503. `test_disabled_validator_allows_safe_path` below covers the
+        passthrough side, so both halves stay tested.
+        """
         self.validator.enabled = False
-        # Use a quantum path NOT in safe_paths to trigger 503
+        # A quantum path that is NOT in safe_paths — verified against
+        # api/middleware/license_checker.py's own two lists.
         req = _make_request(
-            "/api/v1/chemistry", license_key=None
+            "/api/v1/optimize", license_key=None
         )
         call_next = AsyncMock(return_value=MagicMock(status_code=200))
         # Patch TEST_MODE to False to ensure we don't bypass 503
@@ -228,3 +250,77 @@ class TestLicenseCache:
         entry = self.validator._license_cache[key]
         assert entry["license_info"]["tier"] == "professional"
         assert "timestamp" in entry
+
+
+class TestProbePathsStillProbeWhatTheyClaim:
+    """ISS-070 guard: the fail-closed probe must stay a non-safe path.
+
+    `test_disabled_validator_returns_503` silently stopped testing anything
+    when its chosen path was later added to `safe_paths` — it still asserted
+    503, got 200, and read as an ordinary failure in a 132-strong backlog.
+    The lists live in the middleware, so the guard reads them from there
+    rather than restating them.
+    """
+
+    @staticmethod
+    def _middleware_lists():
+        """Extract `quantum_paths` and `safe_paths` from the real source.
+
+        Read via AST, not by calling the middleware: `safe_paths` is a local
+        inside `__call__`'s disabled branch and is not reachable otherwise.
+        """
+        import ast
+        import inspect
+        from api.middleware import license_checker
+
+        tree = ast.parse(inspect.getsource(license_checker))
+        found = {}
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Assign) or len(node.targets) != 1:
+                continue
+            target = node.targets[0]
+            if not isinstance(target, ast.Name):
+                continue
+            if target.id not in ("quantum_paths", "safe_paths"):
+                continue
+            if not isinstance(node.value, (ast.List, ast.Tuple)):
+                continue
+            found[target.id] = [
+                el.value for el in node.value.elts
+                if isinstance(el, ast.Constant) and isinstance(el.value, str)
+            ]
+        return found
+
+    def test_both_lists_were_found(self):
+        lists = self._middleware_lists()
+        assert "quantum_paths" in lists and lists["quantum_paths"]
+        assert "safe_paths" in lists and lists["safe_paths"]
+
+    def test_fail_closed_probe_is_gated_and_not_safe(self):
+        probe = "/api/v1/optimize"
+        lists = self._middleware_lists()
+
+        assert any(probe.startswith(p) for p in lists["quantum_paths"]), (
+            f"{probe} is no longer a licensed path — "
+            f"test_disabled_validator_returns_503 cannot reach the 503"
+        )
+        assert not any(probe.startswith(p) for p in lists["safe_paths"]), (
+            f"{probe} was added to safe_paths, so the fail-closed test now "
+            f"passes through with 200 instead of 503 — pick another probe "
+            f"and say why (ISS-070)"
+        )
+
+    def test_removed_domains_are_not_gated(self):
+        """Deleted domains must not reappear in the licensed-path list.
+
+        The Inventor ordered logistics/finance/defense physically removed
+        (CLAUDE.md, 21.09.2026). A prefix left in `quantum_paths` would make
+        the middleware gate routes that do not exist, and would be the first
+        step back into that scope.
+        """
+        lists = self._middleware_lists()
+        gone = ("/api/v1/defense", "/api/v1/logistics", "/api/v1/finance")
+        present = [p for p in gone if p in lists["quantum_paths"]]
+        assert not present, (
+            f"removed domain prefixes are back in quantum_paths: {present}"
+        )

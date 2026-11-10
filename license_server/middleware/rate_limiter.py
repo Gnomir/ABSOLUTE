@@ -51,12 +51,153 @@ class AdaptiveRateLimiter:
     - Suspicious activity detection
     """
     
-    def __init__(self, config: Optional[RateLimitConfig] = None):
+    def __init__(
+        self,
+        config: Optional[RateLimitConfig] = None,
+        redis_client=None,
+    ):
+        """
+        ISS-061 (10.11.2026): `redis_client` was missing entirely, so this
+        limiter only ever had the per-process in-memory counters below.
+        That is not a rate limit for a multi-worker deployment: with the 4
+        gunicorn workers this project ships (`Dockerfile.prod`), each worker
+        kept its own `self.clients` dict, so a client got `max_requests` per
+        worker — 4x the configured ceiling — and an IP blocked on one worker
+        stayed free on the other three. The same applies to the
+        brute-force lockout in `record_failed_attempt`.
+
+        `tests/unit/test_license_security.py::TestRateLimiting` asserted the
+        Redis-backed constructor and the two async methods, and failed on
+        the constructor signature, so nothing surfaced the gap. Note the
+        sibling middleware in the main app (`api/middleware/rate_limiter.py`)
+        already uses a Redis sliding window — this package was the one left
+        behind.
+
+        `redis_client=None` keeps the in-memory path, which stays correct
+        for single-process use and for local development. Which backend
+        actually served a decision is reported in the result dict as
+        `backend`, so a caller can never mistake one for the other.
+        """
         self.config = config or RateLimitConfig()
+        self.redis_client = redis_client
         self.clients: Dict[str, ClientInfo] = defaultdict(
             lambda: ClientInfo(ip_address="")
         )
-    
+
+    # ── Async / Redis-backed path ────────────────────────────────────────────
+
+    def _keys(self, client_ip: str):
+        return (
+            f"ls:rl:win:{client_ip}",      # sorted set of request timestamps
+            f"ls:rl:blocked:{client_ip}",  # block marker with TTL
+            f"ls:rl:fails:{client_ip}",    # failed-attempt counter
+        )
+
+    async def check_rate_limit_async(self, client_ip: str) -> Dict:
+        """Shared-state rate check (Redis sliding window).
+
+        Falls back to the in-memory path when no Redis client was given or
+        Redis is unreachable. The fallback is reported, not hidden: the
+        result's `backend` field says `"redis"` or `"memory"`, because a
+        caller that believes it has a cluster-wide limit while running on
+        per-process counters is exactly the failure this method exists to
+        remove.
+        """
+        if self.redis_client is None:
+            result = self.check_rate_limit(client_ip)
+            result["backend"] = "memory"
+            return result
+
+        win_key, blocked_key, _ = self._keys(client_ip)
+        now = time.time()
+        try:
+            blocked_ttl = await self.redis_client.ttl(blocked_key)
+            if blocked_ttl and blocked_ttl > 0:
+                return {
+                    "allowed": False,
+                    "reason": "blocked",
+                    "retry_after": float(blocked_ttl),
+                    "message": f"IP blocked for {blocked_ttl} seconds",
+                    "backend": "redis",
+                }
+
+            window_start = now - self.config.window_seconds
+            async with self.redis_client.pipeline(transaction=True) as pipe:
+                pipe.zremrangebyscore(win_key, 0, window_start)
+                pipe.zadd(win_key, {f"{now:.6f}": now})
+                pipe.zcard(win_key)
+                pipe.expire(win_key, self.config.window_seconds)
+                _, _, count, _ = await pipe.execute()
+
+            count = int(count)
+            if count > self.config.max_requests:
+                await self.redis_client.setex(
+                    blocked_key, self.config.block_duration, "1"
+                )
+                await self.redis_client.delete(win_key)
+                return {
+                    "allowed": False,
+                    "reason": "rate_limit_exceeded",
+                    "retry_after": float(self.config.block_duration),
+                    "message": "Rate limit exceeded. IP blocked.",
+                    "backend": "redis",
+                }
+
+            return {
+                "allowed": True,
+                "remaining_requests": self.config.max_requests - count,
+                "window_reset": now + self.config.window_seconds,
+                "is_suspicious": count >= self.config.suspicious_threshold,
+                "backend": "redis",
+            }
+        except Exception as exc:  # Redis down / wrong client type
+            result = self.check_rate_limit(client_ip)
+            result["backend"] = "memory"
+            result["redis_error"] = f"{type(exc).__name__}: {exc}"
+            return result
+
+    async def record_failed_attempt_async(self, client_ip: str) -> Dict:
+        """Shared-state brute-force counter (atomic INCR + TTL).
+
+        Same fallback contract as `check_rate_limit_async`.
+        """
+        if self.redis_client is None:
+            result = self.record_failed_attempt(client_ip)
+            result["backend"] = "memory"
+            return result
+
+        _, blocked_key, fails_key = self._keys(client_ip)
+        try:
+            fails = int(await self.redis_client.incr(fails_key))
+            if fails == 1:
+                await self.redis_client.expire(
+                    fails_key, self.config.block_duration
+                )
+
+            if fails >= self.config.max_failed_attempts:
+                await self.redis_client.setex(
+                    blocked_key, self.config.block_duration, "1"
+                )
+                await self.redis_client.delete(fails_key)
+                return {
+                    "allowed": False,
+                    "reason": "too_many_failures",
+                    "message": "Too many failed attempts. IP blocked.",
+                    "backend": "redis",
+                }
+
+            return {
+                "allowed": True,
+                "remaining_attempts": self.config.max_failed_attempts - fails,
+                "backend": "redis",
+            }
+        except Exception as exc:
+            result = self.record_failed_attempt(client_ip)
+            result["backend"] = "memory"
+            result["redis_error"] = f"{type(exc).__name__}: {exc}"
+            return result
+
+
     def check_rate_limit(self, client_ip: str) -> Dict:
         """
         Check if request is within rate limits

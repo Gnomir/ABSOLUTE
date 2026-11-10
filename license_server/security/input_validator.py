@@ -40,17 +40,45 @@ class InputValidator:
     )
     
     # HMAC secret key (MUST be set via environment variable in production)
-    # SECURITY: No default value - will raise error if not configured
+    # SECURITY: No default value - signing/verifying raises if not configured.
+    #
+    # ISS-063 (10.11.2026): this check used to run in the CLASS BODY, so a
+    # missing env var turned `import license_server.security.input_validator`
+    # itself into a RuntimeError. The import chain
+    # `license_server.main` -> `routes.admin` -> here, combined with
+    # `app = create_app()` at module scope in main.py, made the whole
+    # package unimportable without the secret -- even to read a constant off
+    # it. That is what kept the four SecurityHeaders/CSRF tests red after
+    # the middleware existed, and why
+    # `tests/unit/test_license_server_deep_audit.py:32` carries an
+    # `os.environ.setdefault(...)` workaround at the top of the file.
+    #
+    # The guarantee is unchanged: no default key, and nothing can sign or
+    # verify a license key without a configured secret. Only the MOMENT of
+    # the failure moved -- from "importing the module" to "actually using
+    # the secret".
     LICENSE_SECRET_KEY = os.environ.get('LICENSE_SECRET_KEY')
-    if not LICENSE_SECRET_KEY:
-        raise RuntimeError(
-            "LICENSE_SECRET_KEY environment variable not set.\n"
-            "Generate a secure key with:\n"
-            "  python -c 'import secrets; print(secrets.token_hex(32))'\n\n"
-            "Add to your .env file:\n"
-            "  LICENSE_SECRET_KEY=your_generated_key_here"
-        )
-    
+
+    @classmethod
+    def _secret(cls) -> str:
+        """Return the HMAC secret, or raise if it is not configured.
+
+        Reads the class attribute first so an operator (or a test) that sets
+        `InputValidator.LICENSE_SECRET_KEY` directly keeps working, then the
+        environment -- which also means a secret added to the environment
+        after import is picked up instead of being frozen at import time.
+        """
+        secret = cls.LICENSE_SECRET_KEY or os.environ.get('LICENSE_SECRET_KEY')
+        if not secret:
+            raise RuntimeError(
+                "LICENSE_SECRET_KEY environment variable not set.\n"
+                "Generate a secure key with:\n"
+                "  python -c 'import secrets; print(secrets.token_hex(32))'\n\n"
+                "Add to your .env file:\n"
+                "  LICENSE_SECRET_KEY=your_generated_key_here"
+            )
+        return secret
+
     # Email validation
     EMAIL_PATTERN = re.compile(
         r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$'
@@ -94,9 +122,10 @@ class InputValidator:
         
         # Create HMAC-SHA256 signature
         tier = license_data.get('tier', 'starter')
-        signature_input = f"{base_key}:{tier}:{cls.LICENSE_SECRET_KEY}"
+        secret = cls._secret()  # ISS-063: raises here if unconfigured
+        signature_input = f"{base_key}:{tier}:{secret}"
         signature = hmac.new(
-            cls.LICENSE_SECRET_KEY.encode('utf-8'),
+            secret.encode('utf-8'),
             signature_input.encode('utf-8'),
             hashlib.sha256
         ).hexdigest()[:8].upper()
@@ -131,9 +160,10 @@ class InputValidator:
             provided_signature = parts[4]
             
             # Recalculate signature
-            signature_input = f"{base_key}:{tier}:{cls.LICENSE_SECRET_KEY}"
+            secret = cls._secret()  # ISS-063: raises here if unconfigured
+            signature_input = f"{base_key}:{tier}:{secret}"
             expected_signature = hmac.new(
-                cls.LICENSE_SECRET_KEY.encode('utf-8'),
+                secret.encode('utf-8'),
                 signature_input.encode('utf-8'),
                 hashlib.sha256
             ).hexdigest()[:8].upper()

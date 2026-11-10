@@ -51,20 +51,31 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import rsa, padding
 
 
-def _run_powershell_cim(command: str) -> Optional[str]:
-    """Run a PowerShell Get-CimInstance query, return trimmed output.
+# ISS-057 (10.11.2026): this module used to carry its OWN copy of
+# `_run_powershell_cim` plus eight shell-invoking hardware queries
+# with no timeout -- while the comment above its hardware section
+# already claimed "list-form subprocess (no shell), 5s timeout". That is the
+# same drift as in `fingerprint.py`, in a second file, which is exactly why
+# CRIT-04 "fixed" it once and it came back: three copies of one helper.
+#
+# There is now one runner for the package, imported from fingerprint.py
+# (stdlib-only module, no import cycle).
+from license_server.fingerprint import (  # noqa: E402
+    _run_powershell_cim,
+    _run_safe,
+    _DEFAULT_CMD_TIMEOUT,
+    _TPM_CMD_TIMEOUT,
+)
 
-    Mirrors license_server/fingerprint.py's helper of the same name
-    (CRIT-04 fix, 2026-08-04) — `wmic` was removed in Windows 11 25H2.
-    """
+
+def _read_sysfs(path: str) -> str:
+    """Read a /proc or /sys value directly -- `cat` via a shell was never
+    needed for these, and spawning one is where the shell=True came from."""
     try:
-        output = subprocess.check_output(
-            ["powershell", "-NoProfile", "-NonInteractive", "-Command", command],
-            timeout=5,
-        ).decode(errors="ignore").strip()
-        return output or None
-    except Exception:
-        return None
+        with open(path, "r", encoding="utf-8", errors="replace") as fh:
+            return fh.read().strip()
+    except OSError:
+        return ""
 
 
 # ═══════════════════════════════════════════════════════════
@@ -337,8 +348,9 @@ class HardwareFingerprinter:
     # (fixed earlier the same day) — the deprecated legacy WMI CLI tool
     # calls here were missed by that fix and still failed live on this
     # machine (Windows 11 25H2 removed that tool entirely). Same fix
-    # applied here: PowerShell Get-CimInstance, list-form subprocess
-    # (no shell=True), 5s timeout.
+    # applied here: PowerShell Get-CimInstance through the package's
+    # single `_run_safe` runner -- list-form args, no shell, bounded
+    # timeout (ISS-057 extended this to the Linux fallbacks too).
 
     def _get_cpu_id(self) -> str:
         """Get CPU identifier"""
@@ -351,11 +363,10 @@ class HardwareFingerprinter:
                     return output
                 raise RuntimeError("Get-CimInstance returned no output")
             else:
-                output = subprocess.check_output(
-                    "cat /proc/cpuinfo | grep 'model name' | head -1",
-                    shell=True, text=True
-                )
-                return output.split(":")[1].strip()
+                for line in _read_sysfs("/proc/cpuinfo").splitlines():
+                    if line.lower().startswith("model name"):
+                        return line.split(":", 1)[-1].strip()
+                raise RuntimeError("/proc/cpuinfo has no model name")
         except Exception:
             return platform.processor()
     
@@ -370,10 +381,7 @@ class HardwareFingerprinter:
                     return output
                 raise RuntimeError("Get-CimInstance returned no output")
             else:
-                output = subprocess.check_output(
-                    "cat /sys/class/dmi/id/product_uuid",
-                    shell=True, text=True
-                )
+                output = _read_sysfs("/sys/class/dmi/id/product_uuid")
                 return output.strip()
         except Exception:
             return str(hash(platform.node()))
@@ -389,10 +397,7 @@ class HardwareFingerprinter:
                     return output
                 raise RuntimeError("Get-CimInstance returned no output")
             else:
-                output = subprocess.check_output(
-                    "cat /sys/class/dmi/id/bios_version",
-                    shell=True, text=True
-                )
+                output = _read_sysfs("/sys/class/dmi/id/bios_version")
                 return output.strip()
         except Exception:
             return platform.version()
@@ -421,11 +426,11 @@ class HardwareFingerprinter:
                     return output
                 raise RuntimeError("Get-CimInstance returned no output")
             else:
-                output = subprocess.check_output(
-                    "lsblk -ndo SERIAL /dev/sda 2>/dev/null || echo 'unknown'",
-                    shell=True, text=True
+                output = _run_safe(
+                    ["lsblk", "-ndo", "SERIAL", "/dev/sda"],
+                    timeout=_DEFAULT_CMD_TIMEOUT,
                 )
-                return output.strip()
+                return output.strip() or "unknown"
         except Exception:
             return "unknown"
     
@@ -441,11 +446,10 @@ class HardwareFingerprinter:
                     return output
                 raise RuntimeError("Get-CimInstance returned no output")
             else:
-                output = subprocess.check_output(
-                    "lspci | grep -i vga | head -1",
-                    shell=True, text=True
-                )
-                return output.strip()
+                for line in _run_safe(["lspci"]).splitlines():
+                    if "vga" in line.lower():
+                        return line.strip()
+                return "unknown"
         except Exception:
             return "unknown"
     
@@ -463,27 +467,31 @@ class HardwareFingerprinter:
                     return 0
                 return int(output) // (1024**3)
             else:
-                output = subprocess.check_output(
-                    "grep MemTotal /proc/meminfo",
-                    shell=True, text=True
-                )
-                kb_ram = int(output.split()[1])
-                return kb_ram // (1024**2)
+                for line in _read_sysfs("/proc/meminfo").splitlines():
+                    if line.startswith("MemTotal:"):
+                        return int(line.split()[1]) // (1024**2)
+                return 0
     
     def _get_tpm_public_key(self) -> str:
         """Get TPM 2.0 public key (if available)"""
         try:
             # This is simplified - real implementation would use tpm2-tools
             if platform.system() == "Windows":
-                output = subprocess.check_output(
-                    "powershell Get-Tpm", shell=True, text=True
+                output = _run_safe(
+                    ["powershell", "-NoProfile", "-NonInteractive",
+                     "-Command", "Get-Tpm"],
+                    timeout=_TPM_CMD_TIMEOUT,
                 )
+                if not output:
+                    return "no_tpm"
                 return hashlib.sha256(output.encode()).hexdigest()[:32]
             else:
-                output = subprocess.check_output(
-                    "tpm2_readpublic -c 0x81010001 2>/dev/null || echo 'no_tpm'",
-                    shell=True, text=True
+                output = _run_safe(
+                    ["tpm2_readpublic", "-c", "0x81010001"],
+                    timeout=_TPM_CMD_TIMEOUT,
                 )
+                if not output:
+                    return "no_tpm"
                 return hashlib.sha256(output.encode()).hexdigest()[:32]
         except Exception:
             return "no_tpm"

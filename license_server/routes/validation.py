@@ -5,18 +5,50 @@ Real license validation with PostgreSQL + hardware binding + threat detection
 Author: Chief Architect (for Inventor Mironov Mykhailo Viktorovych)
 """
 
+import os
 import time
 from typing import Dict
 
 from fastapi import APIRouter, HTTPException, Depends, Request
+from pydantic import BaseModel, Field
 
 from license_server.auth import validate_license_key
 from license_server.db import Database
 from license_server.models import ValidationRequest, ValidationResponse
 from license_server.threat_detector import ThreatDetector
 from license_server.two_factor_auth import TwoFactorAuthenticator
+from utils.validators import get_real_client_ip
 
 router = APIRouter()
+
+
+# ── Request models ────────────────────────────────────────────────────────────
+
+class ChallengeValidationRequest(BaseModel):
+    """Body of `POST /validate-with-challenge` (SEC-006 / ISS-060).
+
+    This endpoint used to take an untyped `body: Dict` and hand-check only
+    that the three fields were non-empty. That meant no length bound on any
+    of them on the one route that is reachable *before* a license is
+    validated: a caller could post a multi-megabyte `license_key` and it
+    would travel into the 2FA lookup and the audit log untouched.
+
+    The bounds below are not invented here — they are the contract that
+    `tests/unit/test_license_security.py::TestPydanticModelValidation` and
+    `license_server/docs/LICENSE_SERVER_TECHNICAL_ABSTRACT.md` (line 312,
+    "Pydantic `ChallengeValidationRequest`") have both asserted for months
+    while the model did not exist at all. The test failed on the import, so
+    nothing ever reported the gap.
+
+    Field values are NOT sanitised for SQL or HTML here on purpose: every
+    query downstream is parameterised, and nothing renders these strings as
+    markup. Escaping them at the edge would corrupt legitimate keys while
+    adding no protection — the length bound is the real control.
+    """
+
+    license_key: str = Field(..., min_length=1, max_length=100)
+    hardware_fingerprint: str = Field(..., min_length=1, max_length=128)
+    challenge_code: str = Field(..., min_length=4, max_length=10)
 
 
 # ── Shared helpers ────────────────────────────────────────────────────────────
@@ -39,10 +71,22 @@ def _get_two_factor_auth() -> TwoFactorAuthenticator:
 
 
 def _get_client_ip(request: Request) -> str:
-    forwarded = request.headers.get("X-Forwarded-For")
-    if forwarded:
-        return forwarded.split(",")[0].strip()
-    return request.client.host if request.client else "unknown"
+    """Client IP for audit logging and threat scoring.
+
+    ISS-060 (10.11.2026): this used to return the first `X-Forwarded-For`
+    entry whenever the header was present, with no check on who sent it —
+    so any client could choose the IP recorded against its own validation
+    attempts and threat score. `TRUSTED_PROXY_HOST`, which
+    `tests/unit/test_license_security.py::TestIPSpoofingPrevention` has
+    always asserted on, was read by no code in this package.
+
+    There is now one trust model for the whole repository:
+    `utils.validators.get_real_client_ip` (K-92 — trusts nothing unless a
+    proxy is explicitly opted in). `TRUSTED_PROXY_HOST` names a single host,
+    so it is handed over as that host's /32.
+    """
+    host = os.environ.get("TRUSTED_PROXY_HOST", "").strip()
+    return get_real_client_ip(request, trusted_cidrs=f"{host}/32" if host else "")
 
 
 async def _log_validation(
@@ -156,7 +200,7 @@ async def validate_license(
 
 @router.post("/validate-with-challenge", response_model=ValidationResponse)
 async def validate_with_challenge(
-    body: Dict,
+    body: ChallengeValidationRequest,
     request: Request,
     db: Database = Depends(_get_db),
     totp: TwoFactorAuthenticator = Depends(_get_two_factor_auth),
@@ -171,15 +215,13 @@ async def validate_with_challenge(
           "challenge_code": str   # code from /2fa send flow
         }
     """
-    license_key = body.get("license_key", "")
-    hardware_fp = body.get("hardware_fingerprint", "")
-    challenge_code = body.get("challenge_code", "")
-
-    if not all([license_key, hardware_fp, challenge_code]):
-        raise HTTPException(
-            status_code=422,
-            detail="license_key, hardware_fingerprint and challenge_code required",
-        )
+    # ISS-060: presence AND length are now enforced by
+    # ChallengeValidationRequest before this body runs, so the hand-rolled
+    # `if not all([...])` check below is gone -- FastAPI returns 422 with
+    # per-field detail instead of one flat message.
+    license_key = body.license_key
+    hardware_fp = body.hardware_fingerprint
+    challenge_code = body.challenge_code
 
     # SEC-03 FIX (2026-08-04 audit): the real class is
     # `TwoFactorAuthenticator` (imported via the shared, correctly

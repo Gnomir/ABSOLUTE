@@ -36,7 +36,7 @@ from config.constants import QUANTUM_CONSTANTS
 _DEFAULT_TRUSTED_CIDRS = ""
 
 
-def get_real_client_ip(request: Request) -> str:
+def get_real_client_ip(request: Request, trusted_cidrs: str = None) -> str:
     """
     Return the real client IP for rate-limiting and audit logging.
 
@@ -54,10 +54,22 @@ def get_real_client_ip(request: Request) -> str:
     proxy you've verified unconditionally overwrites these headers (like
     nginx's `proxy_set_header X-Real-IP $remote_addr;`) — never to a range
     that might also contain a naive pass-through (see K-92 above).
+
+    `trusted_cidrs` overrides the env var for a caller that configures its
+    trust list some other way. ISS-060 (10.11.2026): `license_server` had its
+    own second IP extractor that returned the first X-Forwarded-For entry
+    unconditionally — i.e. any client could set its own audit-log IP — and
+    its `TRUSTED_PROXY_HOST` variable was read by nothing at all. Two trust
+    models in one codebase is how the weaker one survived unnoticed, so
+    license_server now passes its host here as a /32 instead of reimplementing
+    the check.
     """
     direct_ip = request.client.host if request.client else "unknown"
 
-    cidrs_raw = os.environ.get("TRUSTED_PROXY_CIDRS", _DEFAULT_TRUSTED_CIDRS)
+    if trusted_cidrs is None:
+        cidrs_raw = os.environ.get("TRUSTED_PROXY_CIDRS", _DEFAULT_TRUSTED_CIDRS)
+    else:
+        cidrs_raw = trusted_cidrs
     try:
         direct_addr = ipaddress.ip_address(direct_ip)
         for cidr in cidrs_raw.split(","):

@@ -8,11 +8,14 @@ Mission: Protect the invention of the decade
 
 import os
 import time
+import uuid
 from typing import Optional
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Depends, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from starlette.middleware.base import BaseHTTPMiddleware
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from datetime import datetime, timedelta
 
@@ -198,6 +201,154 @@ async def lifespan(app: FastAPI):
     print("[PASS] Database connections closed")
 
 
+# ── Security middleware ───────────────────────────────────────────────────────
+#
+# ISS-062 (10.11.2026). `tests/unit/test_license_security.py` asserted all
+# three classes below plus `_CSRF_EXEMPT_PATHS`, and the license server's own
+# audit trail listed CSRF protection, security headers and request-ID
+# correlation as done. None of them existed: `create_app()` registered
+# `CORSMiddleware` and nothing else, so this service answered every request
+# with no CSP, no HSTS, no `X-Frame-Options`, no CSRF control and no
+# request id to correlate an incident by. The four tests failed on the
+# import, which is why "the tests are red" never read as "the headers are
+# missing".
+#
+# The main API (`api/gateway.py`) has had this stack for months
+# (`api/middleware/csrf_protection.py`, `security_headers`) — this package
+# is the one that was left behind.
+
+#: Paths that must stay reachable without a CSRF token: liveness probing and
+#: the API docs are both GET-only surfaces that a browser opens directly.
+_CSRF_EXEMPT_PATHS = frozenset({
+    "/health",
+    "/docs",
+    "/redoc",
+    "/openapi.json",
+    "/metrics",
+})
+
+#: Methods that can change server state and therefore need CSRF protection.
+_CSRF_PROTECTED_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
+
+
+class RequestIDMiddleware(BaseHTTPMiddleware):
+    """Attach a request id to every response for incident correlation.
+
+    An inbound `X-Request-ID` is echoed back so a caller can correlate its
+    own logs; otherwise one is generated. Deliberately does NOT inject the
+    header into the request — `CSRFProtectionMiddleware` has to see whether
+    the *client* sent one, and a generated value would satisfy that check
+    for free.
+    """
+
+    async def dispatch(self, request: Request, call_next):
+        incoming = request.headers.get("X-Request-ID", "").strip()
+        request_id = incoming or str(uuid.uuid4())
+        request.state.request_id = request_id
+        response = await call_next(request)
+        response.headers["X-Request-ID"] = request_id
+        return response
+
+
+class SecurityHeadersMiddleware(BaseHTTPMiddleware):
+    """Baseline response hardening.
+
+    This server serves JSON and the FastAPI docs page, so the CSP has to
+    keep the Swagger UI working: `/docs` pulls its bundle from a CDN and
+    runs an inline initialiser. Everything else is denied, and the
+    docs-only allowances are scoped to that path rather than granted
+    globally.
+    """
+
+    #: HSTS is only meaningful over TLS, and sending it on plain HTTP in
+    #: local development would pin a developer's browser to https://localhost.
+    _HSTS = "max-age=31536000; includeSubDomains"
+
+    async def dispatch(self, request: Request, call_next):
+        response = await call_next(request)
+        path = request.url.path
+
+        if path in ("/docs", "/redoc"):
+            csp = (
+                "default-src 'self'; "
+                "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
+                "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
+                "img-src 'self' data: https://fastapi.tiangolo.com; "
+                "worker-src blob:; frame-ancestors 'none'"
+            )
+        else:
+            csp = (
+                "default-src 'none'; frame-ancestors 'none'; "
+                "base-uri 'none'; form-action 'none'"
+            )
+
+        response.headers["Content-Security-Policy"] = csp
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["Referrer-Policy"] = "no-referrer"
+        response.headers["Permissions-Policy"] = (
+            "geolocation=(), microphone=(), camera=()"
+        )
+        if request.url.scheme == "https":
+            response.headers["Strict-Transport-Security"] = self._HSTS
+        return response
+
+
+class CSRFProtectionMiddleware(BaseHTTPMiddleware):
+    """Reject cross-site state-changing requests.
+
+    Two independent checks, both required:
+
+    1. `X-Request-ID` must be present. A classic CSRF vector is a form
+       auto-submitted from an attacker's page; a browser form cannot set a
+       custom header, and a cross-origin `fetch` carrying one triggers a
+       CORS preflight that `CORSMiddleware` answers against the explicit
+       origin allowlist. This is the same control the audit trail already
+       described for this service ("CSRF protection via X-Request-ID").
+    2. When an `Origin` header is present it must be in `ALLOWED_ORIGINS`.
+       Browsers always send `Origin` on cross-site state-changing requests;
+       server-to-server clients send none, so they are unaffected.
+
+    Non-browser API clients (the SDKs, `curl`) pass by sending a request id,
+    which they should be sending anyway for traceability.
+    """
+
+    def __init__(self, app, allowed_origins=None):
+        super().__init__(app)
+        self.allowed_origins = {
+            o.strip() for o in (allowed_origins or []) if o.strip()
+        }
+
+    async def dispatch(self, request: Request, call_next):
+        if (
+            request.method in _CSRF_PROTECTED_METHODS
+            and request.url.path not in _CSRF_EXEMPT_PATHS
+        ):
+            origin = request.headers.get("Origin", "").strip()
+            if origin and origin not in self.allowed_origins:
+                return JSONResponse(
+                    status_code=403,
+                    content={
+                        "error_code": "CSRF_ORIGIN_REJECTED",
+                        "error_message": (
+                            "Origin is not in the configured allowlist"
+                        ),
+                    },
+                )
+            if not request.headers.get("X-Request-ID", "").strip():
+                return JSONResponse(
+                    status_code=403,
+                    content={
+                        "error_code": "CSRF_TOKEN_MISSING",
+                        "error_message": (
+                            "X-Request-ID header is required on "
+                            "state-changing requests"
+                        ),
+                    },
+                )
+        return await call_next(request)
+
+
 def create_app() -> FastAPI:
     """Create and configure FastAPI application"""
 
@@ -237,6 +388,17 @@ def create_app() -> FastAPI:
             "X-Request-ID"
         ],
     )
+
+    # ISS-062: order matters. Starlette runs middleware in REVERSE order of
+    # registration, so the last one added is the outermost. RequestID must be
+    # outermost (every response, including a CSRF rejection, gets an id), and
+    # CSRF must run before the routes but after the headers layer so a 403
+    # still carries the security headers.
+    app.add_middleware(
+        CSRFProtectionMiddleware, allowed_origins=allowed_origins
+    )
+    app.add_middleware(SecurityHeadersMiddleware)
+    app.add_middleware(RequestIDMiddleware)
 
     # Register routes
     from license_server.routes import validation, admin, billing
