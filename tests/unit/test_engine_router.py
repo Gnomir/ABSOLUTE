@@ -9,6 +9,15 @@ Standard: 100% branch coverage
 Author: Chief Architect
 """
 
+# ISS-064 (10.11.2026) — Mantissa Horizon corrected 106 -> 107.
+# This file used to assert the boundary at 106, matching a hardcoded
+# `hyperbolic_radius(106)` in kernel/engine_router.py. Everything else said
+# 107: `core.poincare_disk_metric.MANTISSA_HORIZON_N`, the live dispatch in
+# `api/routes/_engine_shared.py`, and Proposition 4 ("k stays within 2^53
+# through N=106 exactly; for qubits >= 107, k exceeds 2^53"). Measured
+# k_raw/2^53: N=106 -> 0.7854 (below), N=107 -> 1.1107 (above). So N=106 is
+# the LAST Rust-native N, and 107 is the first asymptotic one.
+
 import pytest
 import sys
 import os
@@ -30,16 +39,21 @@ class TestEngineRouterThresholds:
         self.router = EngineRouter()
 
     def test_rust_native_below_mantissa_horizon(self):
-        """Rust Native for N < 106 (R < 0.590)"""
-        for qubits in [1, 50, 100, 101, 102, 105]:
+        """Rust Native for N < 107 (R < 0.5886) — see ISS-064 note above.
+
+        106 is included deliberately: it is the last N whose optimal Grover
+        k stays inside the f64 mantissa, so it must route to Rust, not to
+        the asymptotic shortcut.
+        """
+        for qubits in [1, 50, 100, 101, 102, 105, 106]:
             selection = self.router.select_engine(qubits)
             assert selection.engine == EngineType.RUST_NATIVE
             # April 2026 benchmark: 271.7M ops/sec
             assert selection.expected_ops_per_sec == 271_739_157
 
     def test_asymptotic_crossover_mantissa_horizon(self):
-        """Asymptotic Crossover for 106 ≤ N ≤ 1023 (0.590 ≤ R ≤ 0.762)"""
-        for qubits in [106, 200, 500, 1022]:
+        """Asymptotic Crossover for 107 ≤ N ≤ 1023 (0.5886 ≤ R ≤ 0.762)"""
+        for qubits in [107, 200, 500, 1022]:
             selection = self.router.select_engine(qubits)
             assert selection.engine == EngineType.ASYMPTOTIC_CROSSOVER
             # Direct constant return (no FPU computation)
@@ -199,8 +213,10 @@ class TestEngineInfo:
         info = self.router.get_engine_info(EngineType.RUST_NATIVE)
 
         assert info['description'] == "Rust Native Extension (Euclidean Regime)"
-        assert info['max_qubits'] == 105
-        assert info['poincare_radius'] == "R < 0.590"
+        # ISS-064: 106 is the last Rust-native N, and the radius string
+        # is now derived from the threshold instead of hand-typed.
+        assert info['max_qubits'] == 106
+        assert info['poincare_radius'] == "R < 0.5886"
         assert info['ieee754_bypass'] is False
         assert info['ops_per_sec'] == 271_739_157
         assert len(info['strengths']) > 0
@@ -243,7 +259,7 @@ class TestEdgeCases:
         # Pydantic/validation should reject this before routing
         # But router should handle gracefully
         selection = self.router.select_engine(0)
-        # Would route to Rust Native (<=106)
+        # Would route to Rust Native (N < 107)
         assert selection.engine == EngineType.RUST_NATIVE
 
     def test_negative_qubits(self):
