@@ -20,14 +20,33 @@ import hashlib
 from typing import List, Dict, Optional, Tuple, Any
 from dataclasses import dataclass, asdict
 
-# LanceDB imports - will be installed during deployment
+# Optional storage dependencies (ISS-082).
+#
+# These two are genuinely optional: nothing in the live code base imports this
+# module -- `grep -rl lancedb_integration` finds only its own test file -- and
+# neither `lancedb` nor `pyarrow` appears in any requirements*.txt. The guard
+# below is therefore the ONE place that decides whether the backend exists,
+# and every method must consult `lancedb`/`pa` rather than re-importing.
+#
+# It used to be written exactly like this and then ignored: `initialize()`,
+# `_create_dataset()` and the inner block of `_create_dataset()` each ran
+# their own `import lancedb` / `from lancedb import connect` /
+# `import pyarrow as pa`. A function-local import rebinds a LOCAL name from
+# sys.modules, so (a) the `None` sentinels here were never consulted and
+# (b) `patch("core.lancedb_integration.lancedb")` -- which all six affected
+# tests use -- patched an attribute the code never read. The mocks were
+# inert, and the real missing module raised instead.
 try:
     import lancedb
     from lancedb import connect
 except ImportError:
-    # LanceDB not available yet - use stubs for now
     lancedb = None
     connect = None
+
+try:
+    import pyarrow as pa
+except ImportError:
+    pa = None
 
 logger = logging.getLogger(__name__)
 
@@ -159,17 +178,24 @@ class LanceDBVectorStore:
 
         Creates the dataset with optimized schema for quantum state storage.
         """
-        try:
-            # Create dataset with quantum state schema using lancedb.connect()
-            import lancedb
-            from lancedb import connect
+        if lancedb is None:
+            # ISS-082: say it once, clearly, instead of raising twice deeper in.
+            logger.warning(
+                "LanceDB backend unavailable (no 'lancedb' module); "
+                "%s stays uninitialised", self.db_path
+            )
+            self._dataset = None
+            self._is_initialized = False
+            return False
 
+        try:
             # Use file:// scheme instead of lance:// for local filesystem
             db_path = self.db_path
             if db_path.startswith("lance://"):
                 db_path = db_path.replace("lance://", "file://")
 
-            db = connect(db_path)
+            # Module-level name on purpose: this is what the tests patch.
+            db = lancedb.connect(db_path)
             # Try to open existing table
             try:
                 self._dataset = db.open_table("quantum_states")
@@ -184,14 +210,27 @@ class LanceDBVectorStore:
             # Create new dataset
             self._create_dataset()
 
+        return self._is_initialized
+
     def _create_dataset(self, db=None):
         """
         Create new LanceDB dataset with quantum state schema.
         """
+        if pa is None:
+            # ISS-082: the schema needs pyarrow. Without it there is nothing to
+            # create, and this is the graceful-degradation path -- so it
+            # records the fact and returns False instead of raising out of a
+            # method that callers invoke from inside their own except blocks.
+            logger.warning(
+                "pyarrow unavailable; LanceDB schema not created for %s",
+                self.db_path
+            )
+            self._dataset = None
+            self._is_initialized = False
+            return False
+
         try:
             # Define quantum state schema
-            import pyarrow as pa
-
             schema = pa.schema([
                 pa.field("agent_id", pa.string()),
                 pa.field("agent_type", pa.string()),
@@ -224,15 +263,15 @@ class LanceDBVectorStore:
 
             # Create empty dataset using lancedb API
             try:
-                import lancedb
-                from lancedb import connect
+                if lancedb is None:
+                    raise ImportError("no 'lancedb' module")
 
                 if db is None:
                     # Use file:// scheme instead of lance:// for local filesystem
                     db_path = self.db_path
                     if db_path.startswith("lance://"):
                         db_path = db_path.replace("lance://", "file://")
-                    db = connect(db_path)
+                    db = lancedb.connect(db_path)
 
                 # Create table with schema
                 self._dataset = db.create_table(
@@ -248,9 +287,18 @@ class LanceDBVectorStore:
                 f"Created new LanceDB dataset at {self.db_path} with quantum state schema")
             self._is_initialized = True
 
+            return self._is_initialized
+
         except Exception as e:
+            # ISS-082: no `raise` here. initialize() calls this method from
+            # inside its own except handler, so a re-raise escaped BOTH and
+            # turned a missing optional dependency into a hard failure of
+            # every caller -- which is what broke the six tests that had
+            # already mocked the backend away.
             logger.error(f"Failed to create LanceDB dataset: {e}")
-            raise
+            self._dataset = None
+            self._is_initialized = False
+            return False
 
     def store_quantum_state(self, quantum_state: QuantumStateFingerprint) -> bool:
         """

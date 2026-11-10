@@ -19,6 +19,7 @@ import pytest
 import time
 import numpy as np
 import hashlib
+from pathlib import Path
 from unittest.mock import Mock, patch
 
 # Import the modules to test
@@ -588,3 +589,69 @@ class TestWASMLanceDBIntegration:
 if __name__ == "__main__":
     # Run tests
     pytest.main(["-v", __file__])
+
+
+# =============================================================================
+# Guard: the optional-dependency contract itself (ISS-082)
+# =============================================================================
+
+class TestOptionalDependencyContract:
+    """`lancedb` and `pyarrow` are optional, and the module must behave like it.
+
+    Six tests in this file mocked the backend with
+    `patch("core.lancedb_integration.lancedb")` and still failed with
+    ModuleNotFoundError, because the module re-imported the dependency INSIDE
+    `initialize()` and `_create_dataset()`. A function-local import binds a
+    local name from sys.modules, so patching the module attribute did nothing
+    and the module-level `lancedb = None` sentinel was never read. On top of
+    that, `_create_dataset()` ended in `except Exception: raise`, and
+    `initialize()` called it from inside its own except handler -- so a
+    missing optional dependency propagated out of both.
+
+    These two tests pin the contract rather than the symptom.
+    """
+
+    def test_no_function_local_import_of_an_optional_backend(self):
+        """The guard at module level must be the only import of these."""
+        import ast
+
+        source_path = (Path(__file__).resolve().parent.parent.parent
+                       / "core" / "lancedb_integration.py")
+        tree = ast.parse(source_path.read_text(encoding="utf-8"))
+
+        optional = {"lancedb", "pyarrow"}
+        offenders = []
+        for node in ast.walk(tree):
+            if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                continue
+            for inner in ast.walk(node):
+                names = []
+                if isinstance(inner, ast.Import):
+                    names = [a.name.split(".")[0] for a in inner.names]
+                elif isinstance(inner, ast.ImportFrom) and inner.module:
+                    names = [inner.module.split(".")[0]]
+                for name in names:
+                    if name in optional:
+                        offenders.append(
+                            f"{node.name}() line {inner.lineno}: imports {name}"
+                        )
+
+        assert not offenders, (
+            "optional backends must be imported once, at module level, so the "
+            "None sentinel and the test patch target both work:\n  "
+            + "\n  ".join(offenders)
+        )
+
+    def test_missing_backend_degrades_instead_of_raising(self):
+        """With both backends absent, initialize() returns False quietly."""
+        import core.lancedb_integration as mod
+
+        store = LanceDBVectorStore(db_path="lance://guard_iss082")
+        with patch.object(mod, "lancedb", None), patch.object(mod, "pa", None):
+            result = store.initialize()          # must not raise
+            assert result is False
+            assert store._is_initialized is False
+            assert store._dataset is None
+
+            # and the same for the dataset path reached directly
+            assert store._create_dataset() is False
