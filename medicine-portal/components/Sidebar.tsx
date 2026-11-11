@@ -21,6 +21,7 @@ import {
     LogOut,
     MessageSquare,
     Puzzle,
+    Ruler,
     Search,
     Settings,
     ShieldCheck,
@@ -51,6 +52,12 @@ const navItems: NavItem[] = [
     { href: '/unified',         label: 'КОНВЕЄР',      icon: Layers,          tag: '9X'   },
     { href: '/chem',            label: 'ХІМІЯ',         icon: Beaker,          tag: 'VQE'  },
     { href: '/genomics',        label: 'ГЕНОМІКА',      icon: Dna,             tag: 'DNA'  },
+    // ISS-089 (10.11.2026): вимірювання достатності класичного пошуку.
+    // Поруч із ХІМІЄЮ/ГЕНОМІКОЮ, бо це теж інструмент над задачею
+    // користувача, а не звіт. Мітка 1OPT, не 'QUANTUM' -- сторінка
+    // свідомо не видає вердикту про потребу квантового обладнання
+    // (ISS-087/088 виміряли, що такий вердикт не підтверджується).
+    { href: '/sufficiency',     label: 'ДОСТАТНІСТЬ',  icon: Ruler,           tag: '1OPT' },
     { href: '/reports',         label: 'СЕРТИФІКАТИ',  icon: Award,           tag: 'CERT' },
     { href: '/compliance',      label: 'DRY RUN',       icon: ShieldCheck,     tag: 'EU'   },
     // K-330 (20.09.2026, audit/findings/K.md): свідомий відкат K-307

@@ -21,6 +21,7 @@ const PAGE_META: Record<string, { title: string; module: string }> = {
     '/unified':         { title: 'КОНВЕЄР',        module: "ОБ'ЄДНАНИЙ 9-ЕТАПНИЙ КОНВЕЄР — ПРЕФІЛЬТР + DISCOVERY" },
     '/chem':            { title: 'ХІМІЯ',          module: 'ЗГОРТАННЯ БІЛКА · VQE · ЗВ\'ЯЗКИ · КІНЕТИКА' },
     '/genomics':        { title: 'ГЕНОМІКА',       module: 'КОДОНИ · ЗГОРТАННЯ РНК · CRISPR-СКРИНІНГ' },
+    '/sufficiency':     { title: 'ДОСТАТНІСТЬ',  module: 'СКІЛЬКИ СПУСКІВ 1-OPT ПОТРЕБУЄ ЦЯ ЗАДАЧА' },
     '/reports':         { title: 'СЕРТИФІКАТИ',    module: 'EU AI ACT ARTICLE 9 · ОЦІНКА ТА СЕРТИФІКАЦІЯ' },
     '/history':         { title: 'ІСТОРІЯ ДІЙ',    module: 'УСІ ОБЧИСЛЕННЯ — З САЙТУ ТА ВІД AI-АГЕНТІВ' },
     '/integrations':    { title: 'ІНТЕГРАЦІЇ',     module: 'SDK · ЛАБОРАТОРНІ ПЛАГІНИ · ІНСТРУМЕНТИ' },
