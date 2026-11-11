@@ -115,7 +115,12 @@ Platform → Global Standard.
 - **`docker-compose.yml`** — прибрати fallback `CREDENTIAL_ENCRYPTION_KEY=aaaa…`
   (відсутній ключ має ламати старт, як задумано в `credential_vault.py`).
 - **web-platform** на `next@16.4.0` — критичний RCE (GHSA-2464-fhr4-w9xw),
-  оновити до `16.4.5`.
+  оновити до `16.4.5`. **Підтверджено відкритим 11.11.2026:**
+  `web-platform/package.json` тримає `"next": "^16.4.0"` і встановлено саме
+  `16.4.0`. **`medicine-portal` цього блокера НЕ має** — там `^16.4.5` і
+  встановлено `16.4.5`, тобто виправляти треба лише `web-platform`
+  (перевірка: `grep '"next"' <pkg>/package.json` і
+  `node -p "require('<pkg>/node_modules/next/package.json').version"`).
 - `scripts/check_production_ready.py` перевіряє секрети в оболонці хоста,
   а не в `.env`/контейнері (7 хибних FAIL).
 

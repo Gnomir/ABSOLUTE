@@ -39,13 +39,16 @@ auth.register_user('admin', 'NewPassword123!', role='admin')
 > and `docs/AGENT_ONBOARDING_PIPELINE.md` (Етап 0).
 
 The unit suite (`tests/unit/` + `tests/performance/test_speed.py`) spans
-140 files. Additional suites: `up-cli` and `holomisha` (separate venvs,
+**318 files** in `tests/unit/` (counted 11.11.2026: `ls tests/unit/test_*.py |
+wc -l`) plus `tests/performance/test_speed.py`. The figure "140" stood here
+until 11.11.2026 and had not been recounted for months -- re-run that one-line
+count rather than trusting this sentence. Additional suites: `up-cli` and `holomisha` (separate venvs,
 see their own directories). `tests/audit/` documents known open bugs
 (CA-001..005, expected to fail — backlog, not a regression signal).
 `tests/integration/` requires a live server.
 
 ```bash
-# Full unit smoke run (всі 140 файлів):
+# Full unit smoke run (всі 318 файлів tests/unit/ + test_speed.py):
 PYTHON=".venv/Scripts/python.exe"
 TEST_MODE=true PYTHONIOENCODING=utf-8 $PYTHON -m pytest tests/unit/ tests/performance/test_speed.py \
   --ignore=tests/unit/test_quantum_autograd.py \
@@ -99,16 +102,23 @@ TEST_MODE=true PYTHONIOENCODING=utf-8 $PYTHON -m pytest \
 | `test_poincare_engine.py` | 41 | Poincaré disk engine routing, hyperbolic distance, zone mapping |
 | `test_federated_network.py` | 49 | AQPU federated nodes register/compute/verify/topology/stats |
 | `test_macro_horizon.py` | 71 | fast_log2_pfail_m M>1, LZCNT log₂(u64), compute_macro_horizon batch; exact regime N≤106 M>1; boundary N=106/107; log2_u64_safe precision (2^53, u64::MAX) |
-| `test_specnaz_guard.py` | 60 | SpecnazGuardMiddleware: threat scoring (_score_threat), non-blocking dispatch, THRESHOLD_GUARDIAN=0.5, coalition client waterfall, coalition guard endpoint, security route extension, gateway registration |
+| `test_specnaz_guard.py` | 66 | SpecnazGuardMiddleware: threat scoring (_score_threat), non-blocking dispatch, THRESHOLD_GUARDIAN=0.5, coalition client waterfall, coalition guard endpoint, security route extension, gateway registration |
 | `test_lancedb_integration.py` | ~20 | LanceDB zero-copy storage, cryptographic verification, WASM compatibility |
 | `test_chief_architect_audit.py` | ~30 | JWT lifecycle (401 authentication vs 403 authorization), BoundedDict, circuit breaker |
 | `test_quantum_autograd.py` | ~15 | PyTorch hybrid quantum-classical model |
+| `test_classical_sufficiency_screen.py` | 55 | Classical Sufficiency Screen: 1-opt descent vs brute force, ground-truth substitution, no-verdict-by-construction, planted failure regime, machine-readable note/confidence codes (виміряно 11.11.2026: 54 passed / 1 skipped) |
+| `test_sufficiency_endpoints.py` | 31 | `POST /sufficiency/screen` + `/capabilities`: reachability through BOTH middleware allowlists, no verdict after serialisation, hard regime over HTTP, code fields (виміряно 11.11.2026) |
+| `test_license_path_registration.py` | 17 | AST guard: every route calling a free-tier gate must have its prefix in `_OPTIONAL_LICENSE_PATHS` **and** `_EXEMPT_PATHS` (ISS-090/093 — інакше 402 або 403 на валідному ключі) |
+| `test_non_finite_body_returns_422.py` | 17 | ISS-091 guard: a body with the `NaN`/`Infinity` literal must give 422 with a strictly-JSON body, not 500 — repo-wide, raw bytes required to reach the path |
+| `test_docs_match_deployment.py` | 14 | ISS-096 guard: the docs CLAUDE.md imports (`ARCHITECTURE`/`AUTH_LIMITATIONS`/`ENVIRONMENT`) must not contradict the real `CMD` in `Dockerfile.prod` — `--preload` mentions pinned by content AND by count, worker count compared with `--workers` |
 
 **JWT lifecycle:** `ExpiredSignatureError`/`InvalidTokenError` → **401** (RFC 7235: authentication failure ≠ authorization denial, який лишається **403**).
 
 **Audit suite (`tests/audit/`):** містить тести CA-001..CA-005 що документують відомі відкриті баги — вони очікувано падають і є backlog.
 
-**Flaky tests:** `test_scaling_is_constant_time`, `test_single_target_min_throughput`, `test_batch_1k_min_throughput` — CPU-load dependent, stable in isolation.
+**Flaky tests:** `test_scaling_is_constant_time`, `test_single_target_min_throughput`, `test_batch_1k_min_throughput` — CPU-load dependent, stable in isolation. Throughput thresholds were calibrated on **AC power + Windows «Найкраща продуктивність» + pinned P-core**; under the «Збалансована» plan they can fail as a condition of measurement, not as a regression (`docs/RULES.md` П6). Read the active plan before judging them: `powercfg /getactivescheme` (`381b4222-…` = Збалансована, `8c5e7fda-…`/`e9a42b02-…` = висока/найкраща продуктивність).
+
+**Order-dependent (ISS-083, OPEN):** `test_specnaz_guard.py` gives **66/66 passed in isolation** but **10 failures inside the full run** — a neighbouring file and import-time pollution have both been ruled out; the next step is a bisection over the run order. A failure there is therefore not automatically a regression in the guard itself.
 
 **Stale `.pyc` warning:** If the test suite takes hours instead of seconds, or pytest shows `???` for source lines, delete all `__pycache__` directories:
 ```bash
