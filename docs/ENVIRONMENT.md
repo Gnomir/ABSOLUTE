@@ -86,7 +86,8 @@ PYTHONIOENCODING=utf-8 python -m uvicorn api.gateway:app --reload --host 0.0.0.0
 # Verify module imports
 PYTHONIOENCODING=utf-8 python -c "from api.routes import government; print('OK')"
 
-# Docker production build (gunicorn --preload for WASM singleton)
+# Docker production build (gunicorn, 4 workers, one WASM init per worker;
+# --preload is deliberately absent -- it deadlocks, see docs/ARCHITECTURE.md)
 docker build -f Dockerfile.prod -t realityforge-absolute .
 docker run -p 8000:8000 --env-file .env realityforge-absolute
 

@@ -207,7 +207,10 @@ tests/
 docs/for-admin/
 └── INCIDENT_RUNBOOKS.md          # 9 runbooks: API down, WASM degradation, JWT leak, etc.
 
-Dockerfile.prod                   # gunicorn --preload, 4 workers, --timeout 120
+Dockerfile.prod                   # gunicorn, 4 workers, --timeout 120
+                                  #   NO --preload (removed 2026-08-22, see
+                                  #   the deadlock note above and the comment
+                                  #   block in Dockerfile.prod itself)
 docker-compose.yml                # Dev stack (${VAR:-dev_default} pattern — no hardcoded secrets)
 docker-compose.prod.yml           # Production: + nginx(ssl), prometheus+alertmanager(monitoring)
 ```
