@@ -76,6 +76,7 @@ from api.routes import ai_school, ai_collaborative
 from api.routes import coalition
 from api.routes import ai_pipeline, pharma_discovery, energy_grid, pharma_cascade
 from api.routes import reproducibility as reproducibility_routes
+from api.routes import sufficiency as sufficiency_routes
 from api.routes import uit
 from api.routes import ai_training, synergy, compliance, marketplace, credits
 from api.routes import roi
@@ -126,6 +127,7 @@ from api.middleware.specnaz_guard import specnaz_guard
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi import FastAPI, WebSocket, Request, Query
 from fastapi.responses import JSONResponse
+from fastapi.exceptions import RequestValidationError
 import asyncio
 import os
 import time
@@ -501,6 +503,51 @@ def create_app() -> FastAPI:
                 )
         return await call_next(request)
 
+    # ISS-091 (10.11.2026): a request body carrying a non-finite float
+    # literal -- JSON permits none of NaN/Infinity/-Infinity, but Python's
+    # json.loads accepts all three, so Starlette parses them happily --
+    # produced a 500 instead of a 422 on EVERY endpoint that validates its
+    # input. FastAPI's RequestValidationError echoes the offending value back
+    # in each error's "input" (and the raised ValueError in "ctx"), and the
+    # strict JSON encoder then refuses to serialise the error response
+    # itself: "Out of range float values are not JSON compliant". The failure
+    # is in rendering the 422, so it happens after the route and after every
+    # validator -- no amount of per-field checking in a route module can
+    # prevent it. Measured before this handler existed: POST /api/v1/optimize
+    # with {"targets": [NaN]} -> 500, POST /api/v1/sufficiency/screen with
+    # {"matrix": [[NaN]]} -> 500 (Infinity likewise), while the same bodies
+    # with finite values but a wrong shape correctly gave 422.
+    # Guard: tests/unit/test_non_finite_body_returns_422.py
+    @app.exception_handler(RequestValidationError)
+    async def validation_exception_handler(
+        request: Request, exc: RequestValidationError
+    ):
+        """Render a 422 whose body is always JSON-serialisable."""
+        def _safe(value, depth: int = 0):
+            # Replaces anything the strict JSON encoder would reject with a
+            # readable string, so the client still learns which value was
+            # rejected and why, rather than receiving an opaque 500.
+            if depth > 6:
+                return "<nested>"
+            if isinstance(value, float):
+                if value != value:
+                    return "NaN"
+                if value == float("inf"):
+                    return "Infinity"
+                if value == float("-inf"):
+                    return "-Infinity"
+                return value
+            if isinstance(value, (str, int, bool)) or value is None:
+                return value
+            if isinstance(value, dict):
+                return {str(k): _safe(v, depth + 1) for k, v in value.items()}
+            if isinstance(value, (list, tuple, set)):
+                return [_safe(v, depth + 1) for v in value]
+            return str(value)
+
+        return JSONResponse(status_code=422,
+                            content={"detail": _safe(exc.errors())})
+
     # Global exception handler - catches ALL unhandled exceptions
     # and logs them with full traceback instead of returning generic 500
     @app.exception_handler(Exception)
@@ -603,6 +650,9 @@ def create_app() -> FastAPI:
     )
     app.include_router(
         reproducibility_routes.router, prefix="/api/v1", tags=["reproducibility"]
+    )
+    app.include_router(
+        sufficiency_routes.router, prefix="/api/v1", tags=["sufficiency"]
     )
     app.include_router(
         pharma_cascade.router, prefix="/api/v1", tags=["pharma_cascade"]

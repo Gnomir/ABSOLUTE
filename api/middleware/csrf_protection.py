@@ -264,6 +264,18 @@ _EXEMPT_PATHS = frozenset({
     # sends X-License-Key but never Origin/Referer, so every call 403'd
     # with "Missing Origin or Referer header" regardless of a valid key.
     "/api/v1/dialogue",
+    # Classical Sufficiency Screen — X-License-Key auth via _gate_free_tier(),
+    # called by aqoe-cli (`aqoe sufficiency`) and by SDK clients. Found live
+    # 2026-11-10 (ISS-093) the same way as every sibling above: the real CLI,
+    # run against the deployed container with a valid key, got
+    # "403 Missing Origin or Referer header" on its very first call, because
+    # a command-line client has no browser origin to send. This is the second
+    # allowlist a new X-License-Key route must appear in -- the first is
+    # _OPTIONAL_LICENSE_PATHS in license_checker.py (ISS-090), and a route
+    # missing from one but present in the other fails in a DIFFERENT way
+    # (402 vs 403), which is why both are now covered by the same guard,
+    # tests/unit/test_license_path_registration.py.
+    "/api/v1/sufficiency",
 })
 
 

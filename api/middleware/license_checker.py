@@ -70,6 +70,17 @@ _OPTIONAL_LICENSE_PATHS = frozenset({
     # "License key required" 401 on POST /universal-cascade/screen and
     # GET /universal-cascade/templates alike. Caught live the same way.
     "/api/v1/universal-cascade",
+    # 2026-11-10 (ISS-090): sufficiency.py uses the same _gate_free_tier()
+    # pattern. Without this entry the prefix is neither a quantum endpoint
+    # nor optional, so the middleware returns early, request.state.license
+    # is never set, and _gate_free_tier() sends EVERY caller down the
+    # free-tier credit branch -- a valid X-License-Key got a 402 "credits
+    # balance 0". Caught live via TestClient while closing level 2, and it
+    # is the fourth occurrence of this exact class (reproducibility
+    # 13.08.2026, K-172, K-173). The class is now guarded by
+    # tests/unit/test_license_path_registration.py, which fails if any
+    # route module calling _gate_free_tier has a prefix missing here.
+    "/api/v1/sufficiency",
 })
 
 
