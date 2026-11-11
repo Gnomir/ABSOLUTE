@@ -7,6 +7,7 @@ Usage:
     aqoe admet "CC(=O)OC1=CC=CC=C1C(=O)O"
     aqoe vqe H2O
     aqoe optimize problem.json --module government
+    aqoe sufficiency qubo.csv --restarts 300
     aqoe prefilter upload library.csv.gz --min-score 0.85
     aqoe status
     aqoe login
@@ -522,6 +523,132 @@ def cmd_optimize(args) -> None:
     cert = result.get("certificate_hash") or result.get("immutable_hash")
     if cert and not args.quiet and not args.json:
         print(f"\ncert: {cert}", file=sys.stderr)
+
+
+def _load_matrix(source: str) -> list[list[float]]:
+    """Load a square numeric matrix from JSON or CSV.
+
+    Labs hand out CSV far more often than JSON, so both are accepted:
+      * JSON  -- either {"matrix": [[...], ...]} or a bare [[...], ...]
+      * CSV   -- one row per line, comma or whitespace separated, an
+                 optional header row of non-numeric labels is skipped.
+
+    Shape problems are reported here rather than being sent to the server,
+    because a local error names the offending line number and the server's
+    422 cannot.
+    """
+    path = Path(source)
+    if not path.exists():
+        _die(f"File not found: {source}")
+
+    raw = path.read_text(encoding="utf-8")
+    rows: list[list[float]] = []
+
+    if path.suffix.lower() == ".json" or raw.lstrip()[:1] in ("{", "["):
+        try:
+            obj = json.loads(raw)
+        except json.JSONDecodeError as e:
+            _die(f"{source} is not valid JSON: {e}")
+        if isinstance(obj, dict):
+            obj = obj.get("matrix", obj.get("Q"))
+            if obj is None:
+                _die(f"{source}: a JSON object must carry a 'matrix' key")
+        if not isinstance(obj, list):
+            _die(f"{source}: expected a list of rows, got {type(obj).__name__}")
+        for i, row in enumerate(obj):
+            if not isinstance(row, list):
+                _die(f"{source}: row {i} is not a list")
+            try:
+                rows.append([float(v) for v in row])
+            except (TypeError, ValueError) as e:
+                _die(f"{source}: row {i} holds a non-numeric value ({e})")
+    else:
+        reader = csv.reader(io.StringIO(raw),
+                           delimiter="," if "," in raw else " ",
+                           skipinitialspace=True)
+        for lineno, cells in enumerate(reader, start=1):
+            cells = [c for c in cells if c.strip() != ""]
+            if not cells:
+                continue
+            try:
+                rows.append([float(c) for c in cells])
+            except ValueError:
+                if lineno == 1 and not rows:
+                    continue        # header row of labels
+                _die(f"{source} line {lineno}: not all cells are numbers")
+
+    if not rows:
+        _die(f"{source} holds no numeric rows")
+    n = len(rows)
+    for i, row in enumerate(rows):
+        if len(row) != n:
+            _die(f"{source}: matrix must be square -- it has {n} rows but "
+                 f"row {i} has {len(row)} columns")
+    return rows
+
+
+def cmd_sufficiency(args) -> None:
+    """Classical Sufficiency Screen -- how much cheap classical search does
+    this QUBO instance actually need?
+
+    Deliberately reports measurements and never a verdict. ISS-087/ISS-088
+    measured an index-plus-verdict (the Entanglement Necessity Index) against
+    observed difficulty over 238 instances whose optimum was known by
+    exhaustive enumeration and found no usable relationship, so this command
+    prints what randomised 1-opt restarts actually found and what a 99%
+    confidence would cost in milliseconds -- numbers a user can act on.
+    """
+    matrix = _load_matrix(args.matrix)
+
+    if not args.quiet:
+        print(f"Screening a {len(matrix)}x{len(matrix)} QUBO with "
+              f"{args.restarts} restarts...", file=sys.stderr)
+
+    body = {"matrix": matrix, "restarts": args.restarts, "seed": args.seed}
+    result = _api_call("POST", "/sufficiency/screen", body)
+
+    if args.json:
+        _output(result, json_mode=True)
+        return
+
+    g = result.get
+    print(f"  variables          {g('n_vars')}")
+    print(f"  restarts           {g('restarts')}")
+    print(f"  best energy        {g('best_energy')}")
+    hit = g("hit_fraction") or 0.0
+    print(f"  reached by         {hit * 100:.1f}% of restarts")
+    print(f"  distinct optima    {g('distinct_local_optima')}")
+    print(f"  deceptiveness      {g('deceptiveness'):.6f}"
+          if isinstance(g("deceptiveness"), (int, float))
+          else f"  deceptiveness      {g('deceptiveness')}")
+    print(f"  restarts for 99%   {g('restarts_for_99pct')}")
+    print(f"  cost per restart   {g('ms_per_restart'):.4f} ms"
+          if isinstance(g("ms_per_restart"), (int, float))
+          else "")
+    print(f"  projected for 99%  {g('projected_ms_for_99pct'):.1f} ms"
+          if isinstance(g("projected_ms_for_99pct"), (int, float))
+          else "")
+    print(f"  optimum confidence {g('optimum_confidence')}")
+    if g("confidence_basis"):
+        print(f"    because          {g('confidence_basis')}")
+
+    for note in g("notes") or []:
+        print(f"\n  note: {note}")
+
+    if args.solution:
+        print(f"\n  best solution      {g('best_solution')}")
+
+    # WORK_DISCIPLINE Principle 4: the limits of the service travel WITH the
+    # answer, not only in the docs. A client who only ever sees this CLI must
+    # still learn that best_energy is not a proven optimum.
+    #
+    # On stdout, after the numbers, deliberately: stderr is unbuffered
+    # while piped stdout is not, so writing this to stderr put the
+    # disclaimer ABOVE the report it qualifies -- detached from the very
+    # numbers it is about. It is part of the answer, not progress chatter,
+    # so it belongs on stdout, and --quiet does not suppress it.
+    if g("disclaimer"):
+        print(f"\n  {g('disclaimer')}")
 
 
 def cmd_prefilter(args) -> None:
@@ -1464,6 +1591,24 @@ Get your API key: https://app.realityforge.io/developer
     s.add_argument("--json", "-j", action="store_true")
     s.add_argument("--quiet", "-q", action="store_true")
     s.set_defaults(func=cmd_optimize)
+
+    # sufficiency -- measurement, not a verdict (ISS-089, level 3)
+    s = sub.add_parser(
+        "sufficiency",
+        help="How many classical restarts does this QUBO need? (measurement)")
+    s.add_argument("matrix",
+                   help="Path to the QUBO matrix: JSON ({\"matrix\": [[..]]} "
+                        "or a bare [[..]]) or CSV of numbers")
+    s.add_argument("--restarts", "-r", type=int, default=300,
+                   help="Independent randomised 1-opt descents (default: 300, "
+                        "the restart count the published calibration used)")
+    s.add_argument("--seed", type=int, default=0,
+                   help="Fixes the restarts so the run is reproducible")
+    s.add_argument("--solution", action="store_true",
+                   help="Also print the best bit-vector found")
+    s.add_argument("--json", "-j", action="store_true")
+    s.add_argument("--quiet", "-q", action="store_true")
+    s.set_defaults(func=cmd_sufficiency)
 
     # prefilter
     s = sub.add_parser("prefilter", help="Batch Grover Pre-Filter -- 3-stage cascade CSV/CSV.gz screening")
