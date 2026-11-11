@@ -13469,3 +13469,168 @@ CORE FREEZE: 3 problem(s)
 | `STALE copy aqoe_engine/_native/omega_core_native.pyd` | після перезбірки `.pyd` копію не оновили (клас A-09) | `scripts/verify_core_freeze.py --sync` |
 | `MISSING frozen file …` | неповний checkout | `git status`, `git checkout -- <файл>` |
 | `--update requires --reason` | спроба оновити маніфест без пояснення | додайте `--reason "<хто дозволив, ISS-id>"` |
+
+---
+
+## 47. Classical Sufficiency Screen — скільки спусків 1-opt потребує саме ваша задача (`POST /sufficiency/screen`, `aqoe sufficiency`, сторінка «ДОСТАТНІСТЬ»)
+
+**Для кого:** хіміки-обчислювачі та аналітики, що зводять задачу (підбір комбінації, вибір підмножини сполук, розкладка ресурсів) до матриці QUBO і мусять вирішити: вистачить дешевого локального пошуку чи потрібен важкий солвер.
+
+**Що ви отримуєте** (замість вердикту — числа, якими можна діяти):
+- **скільки спусків** потрібно, щоб із імовірністю 99% знову потрапити в найкращу знайдену улоговину (`restarts_for_99pct`);
+- **скільки це коштує мілісекунд** на вашій машині (`projected_ms_for_99pct`) — вимір, а не оцінка;
+- **наскільки вірити найкращому значенню** (`optimum_confidence`: strong / moderate / weak), з калібруванням, що оприлюднює власну частоту помилок;
+- три зустрічні заперечення прямо у відповіді: це не доведений глобальний оптимум, не оцінка квантової переваги, не міра складності для branch-and-bound.
+
+**Чому це існує.** Попередній підхід — індекс ENI, що видавав вердикт «quantum_beneficial» із самої матриці. ISS-087/088 виміряли його проти справжньої складності на 238 інстанціях із оптимумом, знайденим повним перебором: |ρ| ≤ 0.18 у пулі, 0.164 всередині родини, знак нестабільний. Жодна величина, обчислювана **лише з Q**, не пережила перевірку within-family + leave-one-family-out. Висновок: короткого шляху немає — щоб знати, чи вистачить класичного пошуку, треба його запустити. Цей сервіс і є той висновок, перетворений на інструмент.
+
+### Системні вимоги
+
+| Компонент | Версія | Навіщо |
+|---|---|---|
+| Python | 3.11+ (проєктний `.venv`) | ядро `core/classical_sufficiency_screen.py` |
+| numpy | 1.26+ | єдина залежність ядра |
+| aqoe-cli | 1.x (`pip install -e aqoe-cli`) | команда `aqoe sufficiency` |
+| Сервер A.B.S.O.L.U.T.E. | контейнер `absolute-api` :8000 | для CLI та вебсторінки |
+| Браузер | будь-який сучасний | сторінка «ДОСТАТНІСТЬ» у `medicine-portal` :3000 |
+| Ліцензійний ключ | заголовок `X-License-Key` | ендпоінт у списку `_OPTIONAL_LICENSE_PATHS` і `_EXEMPT_PATHS` |
+
+### Файли
+
+| Файл | Призначення |
+|---|---|
+| `core/classical_sufficiency_screen.py` | ядро: 300 випадкових спусків 1-opt, `SufficiencyReport`, калібрування мітки |
+| `api/routes/sufficiency.py` | `POST /sufficiency/screen`, `GET /sufficiency/capabilities` |
+| `aqoe-cli/aqoe_cli/main.py` | команда `aqoe sufficiency` + розбір CSV/JSON із номером рядка в помилці |
+| `medicine-portal/app/(dashboard)/sufficiency/page.tsx` | сторінка «ДОСТАТНІСТЬ» |
+| `medicine-portal/lib/qubo-matrix.ts` | розбір вставленої матриці (спільний для сторінки, покритий тестами) |
+| `medicine-portal/lib/sufficiency-text.ts` | український текст за кодами з відповіді (ISS-094) |
+| `experiments/eni_validation/validate_sufficiency_screen.py` | перевірка підміни «без ground truth» (ρ = 0.9865) |
+| `experiments/eni_validation/calibrate_confidence.py` | калібрування мітки на посаджених інстанціях |
+| `tests/unit/test_classical_sufficiency_screen.py` | 55 тестів ядра |
+| `tests/unit/test_sufficiency_endpoints.py` | 31 тест HTTP-рівня |
+| `aqoe-cli/tests/test_cli_sufficiency.py` | 26 тестів CLI |
+
+### Швидкий старт — командний рядок
+
+```bash
+export AQOE_BASE_URL=http://localhost:8000
+export AQOE_API_KEY=<ваш ключ>
+aqoe sufficiency easy6.csv --restarts 300 --seed 0
+```
+
+Очікуваний консольний вивід (реальний прогін, умови виміру нижче):
+
+```
+Screening a 6x6 QUBO with 300 restarts...
+  variables          6
+  restarts           300
+  best energy        -18.0
+  reached by         92.3% of restarts
+  distinct optima    2
+  deceptiveness      0.076667
+  restarts for 99%   2
+  cost per restart   0.0834 ms
+  projected for 99%  0.2 ms
+  optimum confidence strong
+    because          277/300 independent restarts converged to the same value across only 2 distinct local optima
+
+  Measures the sufficiency of randomised 1-opt local search on the matrix supplied. best_energy is the best value these restarts found, not a proven global optimum. Not a quantum-advantage assessment and not a hardness measure for branch-and-bound or commercial exact solvers.
+```
+
+### Швидкий старт — HTTP
+
+```bash
+curl -s -X POST localhost:8000/api/v1/sufficiency/screen \
+  -H "Content-Type: application/json" -H "X-License-Key: <ваш ключ>" \
+  -d '{"matrix": [[2,-1],[-1,2]], "restarts": 300, "seed": 0}'
+```
+
+### Швидкий старт — браузер
+
+`http://localhost:3000/sufficiency` → кнопка **ПРИКЛАД** → **ВИМІРЯТИ**. Матрицю можна вставити як CSV (із рядком назв колонок або без) чи JSON. Результат: кольорова зона, вісім метрик, пояснення мітки, примітки й межі сервісу — усе українською.
+
+### Реальний приклад вхідних даних
+
+`easy6.csv` — діагональ +2, позадіагональ −1 (оптимум x = [1,1,1,1,1,1], значення 2·6 − 6·5 = −18):
+
+```csv
+v1,v2,v3,v4,v5,v6
+2,-1,-1,-1,-1,-1
+-1,2,-1,-1,-1,-1
+-1,-1,2,-1,-1,-1
+-1,-1,-1,2,-1,-1
+-1,-1,-1,-1,2,-1
+-1,-1,-1,-1,-1,2
+```
+
+Важка задача — `planted60.csv`, 60×60, де оптимум **доведений побудовою** (стовпці `W` ортогоналізовані до посадженого `s*`, тож `E(s) = ‖Wᵀs‖² ≥ 0` і `E(s*) = 0`); доведений мінімум = −1928.5488478478107.
+
+### Реальний приклад вихідних даних
+
+Перші рядки JSON-відповіді для `easy6.csv` (`--json`):
+
+```json
+{
+  "n_vars": 6,
+  "restarts": 300,
+  "seed": 0,
+  "best_energy": -18.0,
+  "best_solution": [1, 1, 1, 1, 1, 1],
+  "hit_fraction": 0.9233333333333333,
+  "distinct_local_optima": 2,
+  "deceptiveness": 0.0766666666666666,
+  "hits": 277,
+  "optimum_confidence": "strong",
+  "confidence_code": "converged"
+}
+```
+
+Той самий сервіс на `planted60.csv` (реальний прогін):
+
+```
+  best energy        -1831.55996        <- доведений оптимум -1928.5488
+  reached by         0.3% of restarts
+  distinct optima    300                <- стеля: НИЖНЯ межа, не точне число
+  restarts for 99%   1380
+  projected for 99%  171.0 ms
+  optimum confidence weak
+```
+
+Екран **не знайшов** глобального оптимуму — і сам про це попередив міткою `weak` та двома примітками. Він жодного разу не заявив значення **нижче** доведеного мінімуму (0 із 112 посаджених інстанцій).
+
+### Емпірична таблиця продуктивності
+
+| n (змінних) | мс / спуск | 300 спусків | бюджет на 99% | проєкція часу |
+|---|---|---|---|---|
+| 20 | 0.052 | 15.6 мс | 234 | 12.2 мс |
+| 60 | 0.124 | 37.2 мс | 1380 | 171.0 мс |
+| 80 | 0.156 | 46.9 мс | 1040 | 162.5 мс |
+| 160 | 0.712 | 213.6 мс | 1048 | 745.8 мс |
+
+**Умови виміру (П6 — без них цифра непорівнювана):** побутовий ноутбук, Windows 10.0.26340, Python 3.11.6, numpy 1.26.4, живлення від мережі; частота й тепловий режим CPU **не контролювались**. `ms_per_restart` залежить від середовища виклику: 0.0396 (CLI) · 0.0428 (локальний Python) · 0.0577 (контейнер `absolute-api`) · 0.1583 (через браузер) на тій самій задачі n=6 — у відповідь іде те число, яке клієнт реально заплатить на своєму шляху.
+
+Межі сервера: n ≤ 256, спусків ≤ 2000.
+
+### Таблиця інтерпретації
+
+| Зона | `optimum_confidence` | Що це означає | Що робити |
+|---|---|---|---|
+| 🟢 Зелена | `strong` | ≥50% спусків зійшлися на одному значенні при малій кількості різних оптимумів (або n ≤ 2 — простір перебрано) | локального пошуку вистачає; беріть `best_energy` і рухайтесь далі |
+| 🟡 Жовта | `moderate` | значення досягнуто ≥5% спусків. Калібрування: **35/35 = 100%** знайшли доведений оптимум | збільште спуски до `restarts_for_99pct` — це дешево і закриває питання |
+| 🔴 Червона | `weak` | менше 5% спусків. Калібрування: знайшло оптимум **30/77 = 39%**; **усі 47 промахів мали саме цю мітку, жоден — `strong`** | не покладайтесь на це число як на оптимум: або сильно більший бюджет спусків, або інший клас солвера |
+
+Окремо дивіться **`distinct_local_optima`**: якщо воно дорівнює кількості спусків — це **стеля роздільної здатності**, тобто нижня межа (улоговин щонайменше стільки, найімовірніше значно більше). Режим n ≥ 40 при α ≤ 1 — саме той, де екран промахується в 61% випадків.
+
+### Troubleshooting
+
+| Помилка | Причина | Рішення |
+|---|---|---|
+| `HTTP 402 Payment Required` на валідному ключі | префікс `/api/v1/sufficiency` випав зі списку `_OPTIONAL_LICENSE_PATHS` (ISS-090) | `.venv/Scripts/python.exe -m pytest tests/unit/test_license_path_registration.py -q` — тест назве відсутній префікс і список |
+| `HTTP 403 Missing Origin or Referer` у CLI/SDK | той самий клас, але другий список: `_EXEMPT_PATHS` у `api/middleware/csrf_protection.py` (ISS-093). У командного клієнта немає браузерного Origin | той самий тест покриває обидва списки |
+| `HTTP 422` зі словом «квадратною» | матриця не квадратна | помилку видає й CLI локально, **з номером рядка**: `aqoe sufficiency файл.csv` |
+| `Рядок 3: порожня клітка — це не нуль` | у CSV/JSON є порожня клітка або `null` | заповніть явним `0`. `Number('')` у JavaScript дорівнює 0, тож мовчазне прийняття перетворило б вашу задачу на **іншу, валідну** |
+| `HTTP 500` замість `422` на `NaN` у тілі | було до ISS-091 (обробник `RequestValidationError` у `api/gateway.py`) | оновіть образ `api`: `docker compose up -d --build api` |
+| `restarts` понад 2000 → `422` | межа сервера | розбийте на кілька викликів або запустіть ядро локально: `from core.classical_sufficiency_screen import screen_qubo` |
+| Мітка `strong`, але результат виявився не оптимумом | `strong` **не з'явилась** у калібрувальному наборі відмов, тож її частота помилок **не обмежена**, а не «нульова» | повідомте інстанцію — вона цінна: саме такої в наборі бракує |
+| Числа відрізняються від прогону до прогону | не зафіксований `--seed` | `--seed 0` робить відповідь відтворюваною; `seed` повертається у відповіді |
