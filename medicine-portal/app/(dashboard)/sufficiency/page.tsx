@@ -43,10 +43,12 @@ interface ScreenResult {
   hit_fraction: number;
   distinct_local_optima: number;
   deceptiveness: number;
-  expected_restarts: number;
-  restarts_for_99pct: number;
+  // ISS-101: null, коли жоден спуск не дійшов до доведеного оптимуму —
+  // бюджет спроєктувати неможливо, і сервер віддає null, а не вигадане число.
+  expected_restarts: number | null;
+  restarts_for_99pct: number | null;
   ms_per_restart: number;
-  projected_ms_for_99pct: number;
+  projected_ms_for_99pct: number | null;
   hits: number;
   optimum_confidence: string;
   confidence_basis: string;
@@ -59,6 +61,11 @@ interface ScreenResult {
   disclaimer: string;
   disclaimer_id: string;
   validation: string;
+  // ISS-101 — точний маршрут.
+  is_exact: boolean;
+  exact_ms: number | null;
+  treewidth_upper_bound: number | null;
+  sampling_ms: number;
 }
 
 /** Зелена / жовта / червона зона — та сама конвенція, що в LAB_INTEGRATION_GUIDE. */
@@ -285,7 +292,9 @@ export default function SufficiencyPage() {
               fontFamily: 'var(--font-mono)', fontSize: '0.6rem', fontWeight: 700,
               letterSpacing: '0.08em', color: zone.color,
             }}>
-              {zone.label} · ДОВІРА ДО ОПТИМУМУ: {result.optimum_confidence.toUpperCase()}
+              {result.is_exact
+                ? `ДОВЕДЕНИЙ ОПТИМУМ · ПЕРЕБРАНО ВСІ 2^${result.n_vars} НАБОРІВ`
+                : `${zone.label} · ДОВІРА ДО ОПТИМУМУ: ${result.optimum_confidence.toUpperCase()}`}
             </span>
           </div>
 
@@ -294,18 +303,31 @@ export default function SufficiencyPage() {
             gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
             gap: '0.75rem', marginBottom: '1rem',
           }}>
-            <Metric label="НАЙКРАЩА ЕНЕРГІЯ" value={result.best_energy.toFixed(6)} />
+            <Metric label={result.is_exact ? 'ДОВЕДЕНИЙ ОПТИМУМ' : 'НАЙКРАЩА ЕНЕРГІЯ (ЗНАЙДЕНА)'}
+                    value={result.best_energy.toFixed(6)} />
             <Metric label="ДОСЯГНУТО СПУСКАМИ"
                     value={`${(result.hit_fraction * 100).toFixed(1)}%`} />
             <Metric label="РІЗНИХ ЛОКАЛЬНИХ ОПТИМУМІВ"
                     value={`${result.distinct_local_optima} / ${result.restarts}`} />
             <Metric label="ОМАНЛИВІСТЬ" value={result.deceptiveness.toFixed(6)} />
-            <Metric label="СПУСКІВ НА 99%" value={String(result.restarts_for_99pct)} />
+            <Metric label="СПУСКІВ НА 99%"
+                    value={result.restarts_for_99pct === null
+                      ? '—' : String(result.restarts_for_99pct)} />
             <Metric label="ЧАС НА 99% (ТУТ)"
-                    value={`${result.projected_ms_for_99pct.toFixed(1)} мс`}
+                    value={result.projected_ms_for_99pct === null
+                      ? '—' : `${result.projected_ms_for_99pct.toFixed(1)} мс`}
                     icon={<Timer size={11} />} />
             <Metric label="ЗМІННИХ" value={String(result.n_vars)} />
             <Metric label="МС / СПУСК" value={result.ms_per_restart.toFixed(4)} />
+            {result.is_exact && result.exact_ms !== null && (
+              <Metric label="ДОВЕДЕНО ЗА"
+                      value={`${result.exact_ms.toFixed(1)} мс`}
+                      icon={<Timer size={11} />} />
+            )}
+            {result.treewidth_upper_bound !== null && (
+              <Metric label="TREEWIDTH ≤"
+                      value={String(result.treewidth_upper_bound)} />
+            )}
           </div>
 
           <div style={{

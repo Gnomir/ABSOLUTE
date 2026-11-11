@@ -215,12 +215,27 @@ class TestNoVerdictByConstruction:
                 f"rendered report mentions {bad!r}: {text}")
 
     def test_disclaimer_is_in_the_payload_not_only_the_docs(self):
-        """The limits must travel with the answer (WORK_DISCIPLINE P4)."""
-        rep = screen_qubo(random_qubo(8, seed=4), restarts=20, seed=1)
-        assert rep.disclaimer == DISCLAIMER
-        assert "not a proven global optimum" in rep.disclaimer
-        assert "quantum-advantage" in rep.disclaimer      # i.e. disclaims it
-        assert rep.disclaimer in str(rep.to_dict().values())
+        """The limits must travel with the answer (WORK_DISCIPLINE P4).
+
+        Since ISS-101 there are two statements: n=8 is enumerated and gets the
+        exact one, n=40 is sampled and gets the original. Both must deny the
+        quantum-advantage reading; only the sampled one may deny a proof.
+        """
+        from core.classical_sufficiency_screen import DISCLAIMER_EXACT
+
+        exact = screen_qubo(random_qubo(8, seed=4), restarts=20, seed=1)
+        assert exact.is_exact is True
+        assert exact.disclaimer == DISCLAIMER_EXACT
+        assert "not a proven global optimum" not in exact.disclaimer
+        assert "quantum-advantage" in exact.disclaimer
+        assert exact.disclaimer in str(exact.to_dict().values())
+
+        sampled = screen_qubo(random_qubo(40, seed=4), restarts=20, seed=1)
+        assert sampled.is_exact is False
+        assert sampled.disclaimer == DISCLAIMER
+        assert "not a proven global optimum" in sampled.disclaimer
+        assert "quantum-advantage" in sampled.disclaimer
+        assert sampled.disclaimer in str(sampled.to_dict().values())
 
     def test_confidence_is_one_of_three_stated_levels(self):
         seen = set()
@@ -270,12 +285,26 @@ class TestDerivedNumbers:
         assert rep.best_energy == pytest.approx(e_opt)
 
     def test_cost_projection_is_consistent(self):
+        """ISS-101 moved what elapsed_ms contains, so the identity moved with it.
+
+        n=14 is now solved exactly as well as sampled, and elapsed_ms covers
+        both. ms_per_restart must therefore divide `sampling_ms`, not the total
+        -- otherwise the cost of the PROOF would be billed to the restarts and
+        the per-restart figure would silently inflate. `sampling_ms` exists so
+        this stays checkable by the caller (RULES П3); the old assertion
+        asserted the pre-ISS-101 contract and is updated with the code, not
+        used as grounds to revert it (WORK_DISCIPLINE Принцип 6).
+        """
         rep = screen_qubo(random_qubo(14, seed=36), restarts=100, seed=0)
         assert rep.ms_per_restart == pytest.approx(
-            rep.elapsed_ms / rep.restarts)
+            rep.sampling_ms / rep.restarts)
         assert rep.projected_ms_for_99pct == pytest.approx(
             rep.ms_per_restart * rep.restarts_for_99pct)
         assert rep.elapsed_ms > 0.0
+        assert rep.is_exact is True, "n=14 is inside the enumeration threshold"
+        assert rep.exact_ms is not None
+        assert rep.elapsed_ms >= rep.sampling_ms + rep.exact_ms - 1e-6, (
+            "elapsed_ms must cover both phases it now performs")
 
 
 # ================================================================ 5. input
@@ -441,6 +470,13 @@ class TestMachineReadableCodes:
         n = 6
         out.append(screen_qubo([[2.0 if i == j else -1.0 for j in range(n)]
                                 for i in range(n)], restarts=300, seed=0))
+        # The same easy landscape ABOVE the enumeration threshold. Since
+        # ISS-101 the n=6 case is answered exactly, so it no longer produces
+        # the sampled 'converged' label -- and a label no case produces is one
+        # whose translation never renders. n=30 keeps that path covered.
+        n = 30
+        out.append(screen_qubo([[2.0 if i == j else -1.0 for j in range(n)]
+                                for i in range(n)], restarts=300, seed=0))
         # genuinely hard: distinct optima saturate and the best is rare
         for n, alpha, seed, r in ((80, 0.25, 1, 40), (120, 0.5, 2, 100),
                                   (60, 0.5, 3, 300)):
@@ -448,6 +484,12 @@ class TestMachineReadableCodes:
             out.append(screen_qubo(Q, restarts=r, seed=0))
         # a mid-sized random instance, no particular regime intended
         out.append(screen_qubo(random_qubo(24, seed=11), restarts=120, seed=0))
+        # ISS-101: enumerable, but with so few descents that none of them is
+        # expected to reach the proven optimum -- the only way
+        # `local_search_missed_exact` can be produced, and a declared code
+        # nobody can produce is a translation that never renders.
+        Q20, _ = TestFailureRegimeIsAnnounced.planted(20, 0.5, 4)
+        out.append(screen_qubo(Q20, restarts=1, seed=0))
         return out
 
     def test_one_code_per_note_at_the_same_index(self):
@@ -479,6 +521,14 @@ class TestMachineReadableCodes:
                 rep.distinct_local_optima == rep.restarts and rep.restarts > 1
             ), where
             assert ("hit_once" in got) == (rep.hits == 1), where
+            # ISS-101's three codes, pinned the same way.
+            assert ("exact_enumerated" in got) == (
+                rep.is_exact and rep.n_vars > 2), where
+            assert ("local_search_missed_exact" in got) == (
+                rep.is_exact and rep.hits == 0), where
+            assert ("exact_route_treewidth" in got) == (
+                rep.treewidth_upper_bound is not None
+                and rep.treewidth_upper_bound <= 25), where
 
     def test_no_code_is_emitted_twice(self):
         for rep in self.cases():
@@ -487,8 +537,9 @@ class TestMachineReadableCodes:
                 f"would render the same sentence twice")
 
     def test_confidence_code_agrees_with_the_label(self):
-        expected = {"enumerated": "strong", "converged": "strong",
-                    "partial": "moderate", "sparse": "weak"}
+        expected = {"enumerated": "strong", "exact_enumerated": "strong",
+                    "converged": "strong", "partial": "moderate",
+                    "sparse": "weak"}
         for rep in self.cases():
             assert expected[rep.confidence_code] == rep.optimum_confidence, (
                 f"code {rep.confidence_code!r} and label "
@@ -501,7 +552,17 @@ class TestMachineReadableCodes:
                 rep.hit_fraction * rep.restarts, abs=1e-9), (
                 "hits must be the exact numerator of hit_fraction, not a "
                 "rounded reconstruction of it")
-            assert 1 <= rep.hits <= rep.restarts
+            # 0 became reachable with ISS-101: when the optimum is proven by
+            # enumeration, best_energy can be a value no restart ever reached.
+            # That is a finding, not an invalid state -- and the one case where
+            # expected_restarts/restarts_for_99pct are null instead of
+            # fabricated.
+            assert 0 <= rep.hits <= rep.restarts
+            if rep.hits == 0:
+                assert rep.is_exact is True
+                assert rep.restarts_for_99pct is None
+                assert rep.expected_restarts is None
+                assert rep.projected_ms_for_99pct is None
 
     def test_every_declared_code_is_reachable(self):
         """A code nobody can produce is a translation that never renders."""
@@ -532,6 +593,29 @@ class TestMachineReadableCodes:
             f"medicine-portal/lib/sufficiency-text.ts and its test, then put "
             f"the new digest here.")
         assert DISCLAIMER_ID == "sufficiency-screen-v1"
+
+    def test_the_exact_disclaimer_is_pinned_the_same_way(self):
+        """ISS-101 added a second statement of the service's limits.
+
+        It exists because the sampled one denies a proven optimum, and on the
+        exact path that denial is false -- the browser showed both claims in
+        one frame. A second regulatory text needs the same machine check as
+        the first, or it drifts from its translation unnoticed.
+        """
+        import hashlib
+
+        from core.classical_sufficiency_screen import (
+            DISCLAIMER_EXACT, DISCLAIMER_EXACT_ID)
+
+        digest = hashlib.sha256(DISCLAIMER_EXACT.encode("utf-8")).hexdigest()
+        assert digest[:16] == "7e9993d54a88e372", (
+            f"DISCLAIMER_EXACT changed (sha256[:16] is now {digest[:16]}). "
+            f"Bump DISCLAIMER_EXACT_ID, update UA_DISCLAIMERS in "
+            f"medicine-portal/lib/sufficiency-text.ts and its test, then put "
+            f"the new digest here.")
+        assert DISCLAIMER_EXACT_ID == "sufficiency-screen-exact-v1"
+        assert DISCLAIMER_EXACT_ID != DISCLAIMER_ID
+        assert "not a proven global optimum" not in DISCLAIMER_EXACT
 
     def test_the_report_dict_carries_the_codes(self):
         d = screen_qubo([[-1.0, 0.0], [0.0, -1.0]], restarts=10, seed=0).to_dict()

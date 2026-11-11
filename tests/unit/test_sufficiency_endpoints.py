@@ -179,10 +179,24 @@ class TestNoVerdictInTheResponse:
             f"measured that an index-plus-verdict does not predict hardness.")
 
     def test_disclaimer_travels_in_the_payload(self, client):
-        d = client.post(SCREEN, json={"matrix": _easy_qubo(), "restarts": 20},
-                        headers=HEADERS).json()
-        assert "not a proven global optimum" in d["disclaimer"]
-        assert "quantum-advantage" in d["disclaimer"]      # as a denial
+        """ISS-101: which of the two statements comes back must match the
+        answer. n=6 is enumerated, so denying a proof here would contradict
+        the very number in the same payload; n=40 is sampled and must deny it.
+        """
+        small = client.post(SCREEN,
+                            json={"matrix": _easy_qubo(), "restarts": 20},
+                            headers=HEADERS).json()
+        assert small["is_exact"] is True
+        assert "not a proven global optimum" not in small["disclaimer"]
+        assert "proven global optimum" in small["disclaimer"]
+        assert "quantum-advantage" in small["disclaimer"]      # as a denial
+
+        big = client.post(SCREEN,
+                          json={"matrix": _easy_qubo(40), "restarts": 20},
+                          headers=HEADERS).json()
+        assert big["is_exact"] is False
+        assert "not a proven global optimum" in big["disclaimer"]
+        assert "quantum-advantage" in big["disclaimer"]
 
     def test_basis_states_the_callers_own_matrix_was_used(self, client):
         """ISS-085: the ENO-backed fields analyse a synthesised archetype."""
@@ -318,10 +332,20 @@ class TestMachineReadableCodesOverHttp:
         this exact string; its own test asserts the key exists.
         """
         d = client.get(CAPS).json()
-        screened = client.post(SCREEN, json={"matrix": _easy_qubo()},
-                               headers=HEADERS).json()
-        assert screened["disclaimer_id"] == "sufficiency-screen-v1"
-        assert screened["disclaimer"] == d["disclaimer"]
+        # Both ids are advertised, because the service has two answer kinds
+        # since ISS-101 and a client must be able to translate either.
+        assert d["disclaimer_id"] == "sufficiency-screen-v1"
+        assert d["disclaimer_exact_id"] == "sufficiency-screen-exact-v1"
+
+        exact = client.post(SCREEN, json={"matrix": _easy_qubo()},
+                            headers=HEADERS).json()
+        assert exact["disclaimer_id"] == d["disclaimer_exact_id"]
+        assert exact["disclaimer"] == d["disclaimer_exact"]
+
+        sampled = client.post(SCREEN, json={"matrix": _easy_qubo(40)},
+                              headers=HEADERS).json()
+        assert sampled["disclaimer_id"] == d["disclaimer_id"]
+        assert sampled["disclaimer"] == d["disclaimer"]
 
     def test_capabilities_advertises_the_code_fields(self, client):
         returns = client.get(CAPS).json()["returns"]

@@ -43,6 +43,11 @@ from api.routes.pharma_discovery import _gate_free_tier
 from core.classical_sufficiency_screen import (
     DEFAULT_RESTARTS,
     DISCLAIMER,
+    DISCLAIMER_EXACT,
+    DISCLAIMER_EXACT_ID,
+    DISCLAIMER_ID,
+    EXACT_MAX_VARS,
+    TREEWIDTH_EXACT_LIMIT,
     screen_qubo,
 )
 
@@ -115,15 +120,31 @@ class ScreenResponse(BaseModel):
     distinct_local_optima: int
     deceptiveness: float
 
-    expected_restarts: float
-    restarts_for_99pct: int
+    # Null exactly when no restart reached best_energy: with a proven optimum
+    # in hand that is a real outcome, and no budget can be projected from zero
+    # hits without inventing a number (ISS-101).
+    expected_restarts: Optional[float]
+    restarts_for_99pct: Optional[int]
     ms_per_restart: float
-    projected_ms_for_99pct: float
+    projected_ms_for_99pct: Optional[float]
 
     hits: int
     optimum_confidence: str
     confidence_basis: str
     confidence_code: str
+
+    # --- the exact route (ISS-101)
+    # is_exact=true means best_energy is PROVEN, not best-found: every
+    # assignment was evaluated. exact_ms is what that proof cost here.
+    # treewidth_upper_bound is set only when the instance was too large to
+    # enumerate; <= 25 means an exact contraction route exists and this screen
+    # is not the cheapest way to the answer.
+    is_exact: bool
+    exact_ms: Optional[float]
+    treewidth_upper_bound: Optional[int]
+    # So a client can re-derive ms_per_restart itself: elapsed_ms now also
+    # contains the exact proof.
+    sampling_ms: float
 
     elapsed_ms: float
     summary: str
@@ -161,9 +182,17 @@ async def screen(request: Request, body: ScreenRequest) -> ScreenResponse:
     Runs `restarts` independent randomised 1-opt descents on the caller's own
     matrix and reports what they found. Returns measurements only: there is no
     verdict field, and in particular nothing here classifies the problem as
-    requiring quantum hardware. `best_energy` is the best value these restarts
-    reached, not a proven global optimum -- `optimum_confidence` says how much
-    the evidence supports it and nothing stronger.
+    requiring quantum hardware.
+
+    The cheap exact route is tried first (ISS-101). For n small enough to
+    enumerate, every assignment is evaluated and `is_exact` is true, which
+    means `best_energy` is a PROVEN global optimum and no restart budget is
+    needed -- the restart figures then only describe how often randomised
+    descent reaches it on its own. Otherwise `is_exact` is false,
+    `best_energy` is the best value these restarts reached and not a proven
+    optimum, `optimum_confidence` says how much the evidence supports it, and
+    `treewidth_upper_bound` <= 25 flags that an exact contraction route exists
+    which this screen does not implement.
     """
     await _gate_free_tier(request, "/sufficiency/screen", tool="screening")
 
@@ -200,6 +229,10 @@ async def screen(request: Request, body: ScreenRequest) -> ScreenResponse:
         notes=report.notes,
         note_codes=report.note_codes,
         basis=_BASIS.format(n=report.n_vars, r=report.restarts, s=body.seed),
+        is_exact=report.is_exact,
+        exact_ms=report.exact_ms,
+        treewidth_upper_bound=report.treewidth_upper_bound,
+        sampling_ms=report.sampling_ms,
         disclaimer=report.disclaimer,
         disclaimer_id=report.disclaimer_id,
         validation=_VALIDATION,
@@ -225,15 +258,47 @@ async def capabilities() -> dict:
             # a client can render them in its own language without re-encoding
             # the conditions that produced them.
             "confidence_code", "note_codes", "disclaimer_id",
+            # The exact route (ISS-101).
+            "is_exact", "exact_ms", "treewidth_upper_bound", "sampling_ms",
         ],
         "does_not_return": [
             "any verdict or classification of the problem",
             "any statement about quantum hardware or quantum advantage",
-            "a proof that best_energy is the global optimum",
+            "a proof that best_energy is the global optimum WHEN is_exact is "
+            "false; when is_exact is true the whole space was enumerated and "
+            "best_energy is proven",
             "a hardness estimate for branch-and-bound or commercial exact "
             "solvers (measured to behave differently -- ISS-088)",
+            "an exact tensor contraction: treewidth_upper_bound only reports "
+            "that such a route exists for this instance",
         ],
+        "exact_route": {
+            "why": (
+                "Quoting a restart budget for an instance whose optimum can be "
+                "proven cheaply was a real defect (ISS-101). The exact route "
+                "is therefore tried before any budget is projected."
+            ),
+            "enumeration_max_variables": EXACT_MAX_VARS,
+            "enumeration_cost_measured": (
+                "0.797 s at n=20, 1.86 s at 21, 4.05 s at 22 on the reference "
+                "laptop (AC power, Windows plan \"Збалансована\", "
+                "11.11.2026). The published shortcut 'n <= 30' (arXiv "
+                "2610.35126 §12) assumes a different budget and hardware and "
+                "is deliberately not adopted."
+            ),
+            "treewidth_flag_at_or_below": TREEWIDTH_EXACT_LIMIT,
+            "not_implemented_here": [
+                "exact tensor contraction for low treewidth (reported only)",
+                "polynomial algorithms for planar Max-Cut without fields "
+                "(not detected yet -- open)",
+            ],
+        },
         "confidence_levels": {
+            "exact_enumerated": (
+                "every assignment was evaluated: best_energy is the proven "
+                "global optimum. The calibrated error rates below describe "
+                "sampled labels and do not apply to this one."
+            ),
             "strong": (
                 "many independent restarts converged to the same value across "
                 "few distinct local optima. Correct 10/10 on the random n=20 "
@@ -265,6 +330,12 @@ async def capabilities() -> dict:
                 "numpy 1.26.4; CPU frequency and thermal state not controlled"
             ),
         },
+        # Both statements of the limits, because the service now has two
+        # answer kinds and a client keyed on disclaimer_id must be able to
+        # translate either (ISS-101).
         "disclaimer": DISCLAIMER,
+        "disclaimer_id": DISCLAIMER_ID,
+        "disclaimer_exact": DISCLAIMER_EXACT,
+        "disclaimer_exact_id": DISCLAIMER_EXACT_ID,
         "validation": _VALIDATION,
     }

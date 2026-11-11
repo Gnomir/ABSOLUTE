@@ -614,14 +614,30 @@ def cmd_sufficiency(args) -> None:
     g = result.get
     print(f"  variables          {g('n_vars')}")
     print(f"  restarts           {g('restarts')}")
-    print(f"  best energy        {g('best_energy')}")
+    # ISS-101: the headline must say WHICH kind of answer this is. "best
+    # energy" and "proven optimum" are different claims, and a terminal user
+    # who only reads the first line should not have to infer which one he got.
+    if g("is_exact"):
+        print(f"  PROVEN optimum     {g('best_energy')}")
+        if isinstance(g("exact_ms"), (int, float)):
+            print(f"    proved in        {g('exact_ms'):.1f} ms "
+                  f"(all 2^{g('n_vars')} assignments evaluated)")
+    else:
+        print(f"  best energy        {g('best_energy')}  (best FOUND, "
+              f"not proven)")
     hit = g("hit_fraction") or 0.0
     print(f"  reached by         {hit * 100:.1f}% of restarts")
     print(f"  distinct optima    {g('distinct_local_optima')}")
     print(f"  deceptiveness      {g('deceptiveness'):.6f}"
           if isinstance(g("deceptiveness"), (int, float))
           else f"  deceptiveness      {g('deceptiveness')}")
-    print(f"  restarts for 99%   {g('restarts_for_99pct')}")
+    # None is a real value here, not a missing field: with a proven optimum no
+    # restart reached, no budget is projectable and the server sends null
+    # rather than a fabricated number.
+    if g("restarts_for_99pct") is None:
+        print("  restarts for 99%   n/a (no restart reached it)")
+    else:
+        print(f"  restarts for 99%   {g('restarts_for_99pct')}")
     print(f"  cost per restart   {g('ms_per_restart'):.4f} ms"
           if isinstance(g("ms_per_restart"), (int, float))
           else "")
@@ -631,6 +647,12 @@ def cmd_sufficiency(args) -> None:
     print(f"  optimum confidence {g('optimum_confidence')}")
     if g("confidence_basis"):
         print(f"    because          {g('confidence_basis')}")
+    # The other exact route: too big to enumerate, still exactly contractible.
+    tw = g("treewidth_upper_bound")
+    if isinstance(tw, int):
+        print(f"  treewidth <=       {tw}" + (
+            "  <- an exact contraction route exists; restarts are not your "
+            "cheapest option" if tw <= 25 else ""))
 
     for note in g("notes") or []:
         print(f"\n  note: {note}")

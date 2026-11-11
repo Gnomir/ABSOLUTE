@@ -244,5 +244,72 @@ class TestOutput(unittest.TestCase):
         json.loads(out)
 
 
+class TestExactRouteOutput(unittest.TestCase):
+    """ISS-101 at level 3: the terminal must distinguish a PROOF from a find.
+
+    The existing SAMPLE_RESPONSE predates the exact route, so every other test
+    in this file exercises the sampled branch only -- a branch nobody renders
+    is a branch that breaks unnoticed.
+    """
+
+    def _out(self, payload, **kw):
+        d = Path(tempfile.mkdtemp())
+        p = d / "m.json"
+        p.write_text("[[2,-1],[-1,2]]", encoding="utf-8")
+        with patch("aqoe_cli.main._api_call", return_value=payload):
+            buf = io.StringIO()
+            with patch("sys.stdout", buf):
+                cmd_sufficiency(_args(matrix=str(p), **kw))
+            return buf.getvalue()
+
+    @staticmethod
+    def _exact(**over):
+        r = dict(SAMPLE_RESPONSE)
+        r.update({"is_exact": True, "exact_ms": 12.5, "n_vars": 12,
+                  "confidence_code": "exact_enumerated",
+                  "optimum_confidence": "strong"})
+        r.update(over)
+        return r
+
+    def test_a_proven_optimum_is_labelled_as_proven(self):
+        out = self._out(self._exact())
+        self.assertIn("PROVEN optimum", out)
+        self.assertIn("proved in", out)
+        self.assertIn("2^12", out)
+
+    def test_a_sampled_answer_says_it_is_not_proven(self):
+        out = self._out(dict(SAMPLE_RESPONSE))
+        self.assertIn("best FOUND", out)
+        self.assertNotIn("PROVEN", out)
+
+    def test_a_null_budget_is_rendered_as_na_not_as_none(self):
+        """The server sends null when no restart reached the proven optimum.
+        Printing the word "None" would read as a number to nobody."""
+        out = self._out(self._exact(restarts_for_99pct=None,
+                                    projected_ms_for_99pct=None,
+                                    expected_restarts=None, hits=0,
+                                    hit_fraction=0.0))
+        self.assertIn("n/a (no restart reached it)", out)
+        self.assertNotIn("None", out)
+
+    def test_a_low_treewidth_instance_points_at_the_cheaper_route(self):
+        out = self._out(dict(SAMPLE_RESPONSE, treewidth_upper_bound=7))
+        self.assertIn("treewidth <=", out)
+        self.assertIn("exact contraction route exists", out)
+
+    def test_a_high_treewidth_instance_makes_no_such_claim(self):
+        out = self._out(dict(SAMPLE_RESPONSE, treewidth_upper_bound=58))
+        self.assertIn("treewidth <=", out)
+        self.assertNotIn("exact contraction route exists", out)
+
+    def test_an_older_server_without_the_fields_still_renders(self):
+        """A CLI newer than the API it talks to must not crash on a missing
+        key -- the SDK/CLI pairs are versioned independently."""
+        bare = {k: v for k, v in SAMPLE_RESPONSE.items()
+                if k not in ("is_exact", "exact_ms", "treewidth_upper_bound")}
+        out = self._out(bare)
+        self.assertIn("best energy", out)
+
+
 if __name__ == "__main__":
     unittest.main()

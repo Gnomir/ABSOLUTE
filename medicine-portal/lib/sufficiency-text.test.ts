@@ -56,10 +56,11 @@ test('набори кодів збігаються з core/classical_sufficiency
   // NOTE_CODES / CONFIDENCE_CODES там; розходження означає або переклад, що
   // ніколи не рендериться, або код, що рендериться англійською.
   assert.deepEqual([...NOTE_CODES], [
-    'space_enumerated', 'single_basin', 'distinct_at_ceiling', 'hit_once',
+    'space_enumerated', 'exact_enumerated', 'local_search_missed_exact',
+    'exact_route_treewidth', 'single_basin', 'distinct_at_ceiling', 'hit_once',
   ]);
   assert.deepEqual([...CONFIDENCE_CODES], [
-    'enumerated', 'converged', 'partial', 'sparse',
+    'enumerated', 'exact_enumerated', 'converged', 'partial', 'sparse',
   ]);
 });
 
@@ -124,6 +125,21 @@ test('український дисклеймер покриває всі три
   assert.match(ua, /не доведений глобальний оптимум/);
   assert.match(ua, /не оцінка квантової переваги/);
   assert.match(ua, /branch-and-bound/);
+});
+
+test('точний маршрут має свій дисклеймер і він не заперечує доведення', () => {
+  // ISS-101: сторінка показувала «ДОВЕДЕНИЙ ОПТИМУМ −18.000000» і рядком
+  // нижче «а не доведений глобальний оптимум» — обидва рядки з однієї
+  // відповіді. Переклад для нового id мусить існувати і мусить казати
+  // протилежне до старого саме в цьому місці.
+  const uk = disclaimerUk('sufficiency-screen-exact-v1', EN);
+  assert.notEqual(uk, EN, 'немає українського тексту для точного маршруту');
+  assert.ok(isUkrainian(uk));
+  assert.ok(uk.includes('доведений глобальний оптимум'), uk);
+  assert.ok(!uk.includes('а не доведений'), uk);
+  // і три заперечення оригіналу лишаються на місці
+  assert.ok(uk.includes('квантової переваги'), uk);
+  assert.ok(uk.includes('branch-and-bound'), uk);
 });
 
 test('disclaimerUk віддає український текст для поточного id', () => {
