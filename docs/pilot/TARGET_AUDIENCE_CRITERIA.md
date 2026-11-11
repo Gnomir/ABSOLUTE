@@ -28,7 +28,7 @@
 | Посада | AI Compliance Officer, Regulatory Affairs Lead, QA/Data Governance Lead |
 | Тип компанії | Mid-size CRO (не Big Pharma internal — довший sales-цикл, більше approval layers) |
 | Географія | ЄС або компанія з EU-market exposure (екстериторіальність AI Act застосовується і поза ЄС) |
-| Больова точка | Готує Annex III high-risk AI documentation ЗАРАЗ (дедлайн Art. 9 вже настав 02.08.2026 — терміновість реальна, не гіпотетична) |
+| Больова точка | Готує Annex III high-risk AI documentation під дедлайн **2 грудня 2027** (Annex I — ШІ в медичних пристроях — **2 серпня 2028**). **Строки зсунуто Digital Omnibus on AI; стара дата 02.08.2026 більше не діє** (перевірено 11.11.2026, ISS-100, джерела в `docs/strategic/MARKET_POSITION_ANALYSIS_2026-11.md`). Продавати терміновістю вже НЕ можна: що діє зараз — прозорість Art. 50 (з 02.08.2026), заборони Art. 5 і AI-грамотність Art. 4 (з 02.02.2025), GPAI Art. 51–56 (з 02.08.2025) |
 | Технічна зрілість | Знайомі з ISO/IEC 42001, ISO 23894 (regulatory risk management стандарти) — легше пояснити reproducibility receipt як "ще один доказовий артефакт" |
 
 ## Де такі люди реально збираються (професійні асоціації/події)
