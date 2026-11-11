@@ -6020,7 +6020,7 @@ python -m pytest tests/unit/test_military.py tests/unit/test_military_package.py
 $env:PYTHONIOENCODING = "utf-8"
 pip install pyyaml rich
 
-# Запуск конструктора місій (симуляція, без залізa)
+# Запуск конструктора місій (симуляція, без заліза)
 cd D:\A.B.S.O.L.U.T.E
 python -m up mission --simulate
 ```
@@ -6353,7 +6353,7 @@ assert loaded.fhss_band_mhz == 430.0
 | profile.save() → YAML | ~2 мс | Consumer laptop | pyyaml dump, 13 полів |
 | profile.save() → JSON | ~1 мс | Consumer laptop | json.dump |
 | MissionProfile.load() від диску | ~3 мс | Consumer laptop | yaml.safe_load |
-| DroneFlasher.execute() — 1 дрон, 1 чіп (SIM) | ~5 мс | Consumer laptop | Симуляція, без залізa |
+| DroneFlasher.execute() — 1 дрон, 1 чіп (SIM) | ~5 мс | Consumer laptop | Симуляція, без заліза |
 | DroneFlasher.execute() — 1 дрон, 3 чіпи (SIM) | ~15 мс | Consumer laptop | PLAN_BAYRAKTAR_TYPE |
 | DroneFlasher.execute() — 16 дронів × 1 чіп (SIM) | ~80 мс | Consumer laptop | Повний рій, 16 ітерацій |
 | run_chat() — типовий сеанс | 90–120 сек | — | Час введення оператора |
@@ -6380,7 +6380,7 @@ assert loaded.fhss_band_mhz == 430.0
 | `TypeError: DroneFlasher.__init__() missing 1 required positional argument: 'firmware_map'` | Старий виклик без `firmware_map=` | Передати `firmware_map={chip_id: bytes}` — або використовувати `run_chat()` яка будує map автоматично |
 | `arm_permit is False` після прошивки (simulation=True) | `uart_port` вказаний у плані, але `simulation=False` | Явно передати `--simulate` або перевірити що `DroneFlasher(simulation=True)` |
 | Профіль зберігається як `.json` замість `.yaml` | `pyyaml` не встановлено | `pip install pyyaml` — після встановлення автоматично переходить на YAML |
-| `KeyError: 'sector'` при parse_request | Текст без ключового слова «сектор» | Включити «сектор ХN» або «sector AN» у рядок опису |
+| `KeyError: 'sector'` при parse_request | Текст без ключового слова «сектор» | Включити «сектор XN» або «sector AN» у рядок опису |
 | Літера сектору не транслітерується (Г→G) | Кирилиця не в таблиці `_CY_MAP` | Перевірити `_transliterate()` у `parser.py`; стандартні укр. літери A,Б,В,Г,Д,Е,Ж,З підтримуються |
 | `up: error: argument subcommand: invalid choice: mission` | Стара версія `up.py` до сесії 159 | `git pull` або перевірити що `up-cli/src/up.py` містить обробник `cmd_mission` |
 
@@ -12871,7 +12871,7 @@ PYTHONPATH="$(pwd)" TEST_MODE=true python scripts/generate_openapi_spec.py
 
 - **Великий `git diff` (тисячі рядків) при першому запуску після
   довгої перерви** — очікувано, не помилка: вставка нового блоку
-  ранiше у файлі (`components.schemas`) зсуває номери рядків усього,
+  раніше у файлі (`components.schemas`) зсуває номери рядків усього,
   що йде після нього, і naive line-diff показує це як
   delete+insert, хоч контент не змінився. Перевірка: `python -c
   "import yaml; a=yaml.safe_load(open(f1)); b=yaml.safe_load(open(f2));
