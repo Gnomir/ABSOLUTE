@@ -276,6 +276,13 @@ _EXEMPT_PATHS = frozenset({
     # (402 vs 403), which is why both are now covered by the same guard,
     # tests/unit/test_license_path_registration.py.
     "/api/v1/sufficiency",
+    # holomisha code certification + self-heal — X-License-Key auth, called by
+    # the MCP server (holomisha_certify / holomisha_self_heal). Found live
+    # 2026-11-21 (ISS-108): both MCP tools got "403 Missing Origin or Referer"
+    # on every call. The route has no _gate_free_tier(), so the ISS-090/093
+    # guard never saw it; tests/unit/test_mcp_paths_pass_csrf.py now derives
+    # the list from every api.post() in mcp_server/server.py instead.
+    "/api/v1/holomisha/certify",
 })
 
 

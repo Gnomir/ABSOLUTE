@@ -323,8 +323,9 @@ async def list_tools() -> list[types.Tool]:
                     },
                     "domain": {
                         "type": "string",
-                        "enum": ["pharma", "chemistry", "defense", "general"],
-                        "default": "general",
+                        # = значення AISystemDomain у API (ISS-108: "general" давав 422)
+                        "enum": ["pharma", "chemistry", "generic"],
+                        "default": "generic",
                     },
                 },
                 "required": ["computation_result"],
@@ -1154,7 +1155,7 @@ async def _dispatch_inner(name: str, args: dict) -> dict:  # noqa: C901
 
     # ── certify_result — BUG-03 fix + auto-chain holomisha ───────────────────
     if name == "certify_result":
-        domain = args.get("domain", "general")
+        domain = args.get("domain", "generic")
         result = args["computation_result"]
         system_id = result.get("system_id", "mcp-tool-result")
 

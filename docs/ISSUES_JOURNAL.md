@@ -11,7 +11,7 @@
 Один рядок на кожен ISS-номер; деталі — у Розділі 5 (записи там не за порядком).
 
 <!-- REGISTRY:BEGIN -->
-**Підсумок:** 107 записів — 73 закрито, 26 відкрито, 8 інформаційних. Згенеровано `scripts/journal_index.py`; не редагувати вручну, перевірка — `python scripts/journal_index.py --check`.
+**Підсумок:** 110 записів — 75 закрито, 27 відкрито, 8 інформаційних. Згенеровано `scripts/journal_index.py`; не редагувати вручну, перевірка — `python scripts/journal_index.py --check`.
 
 | ID | Статус | Назва |
 |---|---|---|
@@ -122,6 +122,9 @@
 | ISS-105 | ✅ закрито | повний юніт-прогін стартує без Postgres/Redis і 2 години міряє середовище замість коду |
 | ISS-106 | ✅ закрито | `web-platform` на `next@16.4.0` — критичний RCE (GHSA-2464-fhr4-w9xw), блокер деплою K-473 |
 | ISS-107 | 🟡 відкрито | `web-platform`: після оновлення Next.js `npm audit --omit=dev` ще показує дві high-вразливості — `follow-re… |
+| ISS-108 | ✅ закрито | MCP: `holomisha_certify`/`holomisha_self_heal` — 403 на кожному виклику, `certify_result` — 422 на кожному … |
+| ISS-109 | ✅ закрито | власна помилка агента: лог збірки записаний поза репозиторієм і scratchpad — `D:\web_build.log` |
+| ISS-110 | 🟡 відкрито | `holomisha/certify` повертає `is_certified: true` при `certainty: 0.0` і `harmonic_score: 0.0` |
 <!-- REGISTRY:END -->
 
 ---
@@ -244,6 +247,28 @@ _(не `military/ tests/` — бо `military/` включає `military/routes/`
 > Повний набір (`tests/unit/` + `test_speed.py`, без torch-файлів): **11052 passed / 80 failed / 141 errors / 32 skipped**, 1:54:09 — **Docker був вимкнений**, тож майже всі errors/failed — `ConnectionRefused` до Postgres (умова середовища, не регресія).
 > Перезапуск усіх 33 файлів, що впали, після старту Docker: **1083 passed / 4 failed** (13:03). Решта 4 — уже відомі: `test_batch_endpoints::test_unlimited_max` і `test_enterprise_features::test_monitoring_page_has_auto_refresh` (ISS-099, клас «д»), `test_failover::test_known_row_appears_in_mirror_after_export` (блокер K-473), `test_pharma::test_screen_large_library_performance` (поріг калібровано на «Найкращій продуктивності», П6).
 > `test_specnaz_guard` у повному прогоні знову 10 failed, окремо 66/66 — ISS-083 відтворюється, лишається відкритим. `test_wasm_simd_accuracy` і `test_core_freeze_integrity` — зелені в повному прогоні (підтверджує закриття ISS-037/038).
+
+### 🟡 OPEN — ISS-110
+**Назва:** `holomisha/certify` повертає `is_certified: true` при `certainty: 0.0` і `harmonic_score: 0.0`
+**Де:** `api/routes/holomisha_certify.py` (`POST /api/v1/holomisha/certify`, `/heal`); MCP-інструменти `holomisha_certify`, `holomisha_self_heal`.
+**Відтворення:** MCP `holomisha_certify` з `code_text="def f(x):\n    return x + 1\n"` → `"level_name": "FIRMA", "verdict": "CONSTITUTIONAL", "is_certified": true, "certainty": 0.0, "harmonic_score": 0.0` (21.11.2026, живий контейнер).
+**Корінь / клас:** не розслідувано. Підозра — клас «твердження без доказу» (П3): позитивний вердикт не залежить від числової впевненості, яку видає той самий звіт.
+**Ризик:** MEDIUM — агент через MCP може отримати «сертифіковано» без жодної впевненості.
+**Статус:** відкрито. Наступний крок — прочитати, як рахуються `is_certified` і `certainty`, і чи `0.0` — справжнє значення, чи поле, яке не заповнюється.
+
+### ✅ FIXED — ISS-109
+**Назва:** власна помилка агента: лог збірки записаний поза репозиторієм і scratchpad — `D:\web_build.log`
+**Де:** сесія 21.11.2026, команда `npx next build > ../../web_build.log`, виконана з `web-platform/`.
+**Корінь / клас:** відносний шлях перенаправлення після `cd`: `../../` із `web-platform/` веде в корінь диска. Мій запобіжник безпеки заблокував і моє власне прибирання, тож файл видаляв Винахідник.
+**Статус / верифікація:** файл видалено Винахідником; правило в пам'яті агента `feedback_logs_only_in_scratchpad.md` (тимчасові файли — лише за абсолютним шляхом scratchpad), яке читається в кожній сесії. Машинного запобіжника для команд оболонки агента в репозиторії немає — це обмеження, не статус «перевірено».
+
+### ✅ FIXED — ISS-108
+**Назва:** MCP: `holomisha_certify`/`holomisha_self_heal` — 403 на кожному виклику, `certify_result` — 422 на кожному виклику, зразковий конфіг не стартує
+**Де:** (а) `api/middleware/csrf_protection.py::_EXEMPT_PATHS` без `/api/v1/holomisha/certify`; (б) `mcp_server/server.py` — домен `certify_result` за замовчуванням `"general"`, а API приймає лише `AISystemDomain` (`generic`, `pharma`, …); (в) `mcp_server/claude_desktop_config.json` — `"command": "python"`, у системному Python немає пакета `mcp` (`ModuleNotFoundError`).
+**Відтворення:** живий stdio-прогін усіх 21 інструментів (21.11.2026): `curl -X POST localhost:8000/api/v1/holomisha/certify -H "X-License-Key: …"` → `{"error":"CSRF validation failed","detail":"Missing Origin or Referer header…"}`; `/compliance/article9/assess` з `"domain":"general"` → 422 `Недійсний домен 'general'`.
+**Корінь / клас:** (а) той самий клас, що ISS-090/093, але запобіжник `test_license_path_registration.py` бачить лише маршрути з `_gate_free_tier()`, а цей маршрут гейта не має; (б) друга ручна копія переліку доменів, яка дрейфує.
+**Ризик:** HIGH для MCP-клієнтів — три з 21 інструментів не працювали взагалі, хоча юніт-набір MCP (95 тестів) був зелений.
+**Статус / верифікація:** префікс додано в `_EXEMPT_PATHS`; домен → `"generic"`, `enum` = `["pharma","chemistry","generic"]` (`defense` прибрано з медичного MCP); конфіг → `.venv/Scripts/python.exe`. Запобіжник `tests/unit/test_mcp_paths_pass_csrf.py` бере шляхи з самого `server.py` (AST): на коді до фіксу **2 failed** (рівно `holomisha/certify` і `/heal`), після — **21/21**; додано в pre-commit hook. MCP-набір **168 passed**. Живий прогін після `docker compose up -d --build api` — **21/21 інструментів OK**, включно з `prefilter_docking_export`. Рівень 4: MCP — клієнтський інструмент без UI.
 
 ### 🟡 OPEN — ISS-107
 **Назва:** `web-platform`: після оновлення Next.js `npm audit --omit=dev` ще показує дві high-вразливості — `follow-redirects` 1.16.0–1.16.1 і `zod` <4.6.6

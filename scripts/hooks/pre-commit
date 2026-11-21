@@ -12,7 +12,7 @@ export PYTHONIOENCODING=utf-8 TEST_MODE=true
 
 if [ "${1:-}" != "--all" ]; then
   staged=$(git diff --cached --name-only --diff-filter=ACMRD)
-  echo "$staged" | grep -qE '^(core/|engines/|aqoe_engine/|demonstration/|kernel/|api/|scripts/|tests/unit/|docs/ISSUES_JOURNAL\.md|Dockerfile\.prod|docs/(ARCHITECTURE|AUTH_LIMITATIONS|ENVIRONMENT)\.md)' \
+  echo "$staged" | grep -qE '^(mcp_server/|core/|engines/|aqoe_engine/|demonstration/|kernel/|api/|scripts/|tests/unit/|docs/ISSUES_JOURNAL\.md|Dockerfile\.prod|docs/(ARCHITECTURE|AUTH_LIMITATIONS|ENVIRONMENT)\.md)' \
     || exit 0
 fi
 
@@ -28,7 +28,8 @@ run "AST/док-запобіжники"  "$PY" -m pytest -q --tb=line -p no:cach
     tests/unit/test_issues_journal_registry.py \
     tests/unit/test_core_freeze_integrity.py \
     tests/unit/test_docs_match_deployment.py \
-    tests/unit/test_license_path_registration.py
+    tests/unit/test_license_path_registration.py \
+    tests/unit/test_mcp_paths_pass_csrf.py
 
 if [ $fail -ne 0 ]; then
   echo "pre-commit: запобіжник червоний — коміт зупинено (повний набір: docs/TESTING.md)."
