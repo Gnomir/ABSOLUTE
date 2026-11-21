@@ -1,0 +1,2 @@
+# bash-hook має лишатись LF: з core.autocrlf=true checkout дав би CRLF, і bash падає на  (ISS-104)
+scripts/hooks/* text eol=lf
