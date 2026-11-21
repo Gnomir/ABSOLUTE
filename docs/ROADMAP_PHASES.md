@@ -114,8 +114,10 @@ Platform → Global Standard.
   прибрати або понизити.
 - **`docker-compose.yml`** — прибрати fallback `CREDENTIAL_ENCRYPTION_KEY=aaaa…`
   (відсутній ключ має ламати старт, як задумано в `credential_vault.py`).
-- **web-platform** на `next@16.4.0` — критичний RCE (GHSA-2464-fhr4-w9xw),
-  оновити до `16.4.5`. **Підтверджено відкритим 11.11.2026:**
+- ~~**web-platform** на `next@16.4.0` — критичний RCE (GHSA-2464-fhr4-w9xw),
+  оновити до `16.4.5`.~~ **✅ ЗАКРИТО 21.11.2026 (ISS-106):** встановлено
+  `16.4.5`; `tsc --noEmit` OK, Jest 828/828, `next build` EXIT=0. Залишок
+  `npm audit` (не Next.js) — ISS-107. Історія: **підтверджено відкритим 11.11.2026:**
   `web-platform/package.json` тримає `"next": "^16.4.0"` і встановлено саме
   `16.4.0`. **`medicine-portal` цього блокера НЕ має** — там `^16.4.5` і
   встановлено `16.4.5`, тобто виправляти треба лише `web-platform`

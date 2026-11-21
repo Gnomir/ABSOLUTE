@@ -11,7 +11,7 @@
 Один рядок на кожен ISS-номер; деталі — у Розділі 5 (записи там не за порядком).
 
 <!-- REGISTRY:BEGIN -->
-**Підсумок:** 105 записів — 72 закрито, 25 відкрито, 8 інформаційних. Згенеровано `scripts/journal_index.py`; не редагувати вручну, перевірка — `python scripts/journal_index.py --check`.
+**Підсумок:** 107 записів — 73 закрито, 26 відкрито, 8 інформаційних. Згенеровано `scripts/journal_index.py`; не редагувати вручну, перевірка — `python scripts/journal_index.py --check`.
 
 | ID | Статус | Назва |
 |---|---|---|
@@ -120,6 +120,8 @@
 | ISS-103 | ✅ закрито | журнал без зведеного реєстру; статуси ISS-037/038 застаріли на 11 днів; дубль ISS-013 у пошкодженому кодуванні |
 | ISS-104 | ✅ закрито | запобіжник ISS-071 червоний у дереві з коміту `c1e9ab9` — нова векторизована копія flip-дельти не зареєстро… |
 | ISS-105 | ✅ закрито | повний юніт-прогін стартує без Postgres/Redis і 2 години міряє середовище замість коду |
+| ISS-106 | ✅ закрито | `web-platform` на `next@16.4.0` — критичний RCE (GHSA-2464-fhr4-w9xw), блокер деплою K-473 |
+| ISS-107 | 🟡 відкрито | `web-platform`: після оновлення Next.js `npm audit --omit=dev` ще показує дві high-вразливості — `follow-re… |
 <!-- REGISTRY:END -->
 
 ---
@@ -242,6 +244,21 @@ _(не `military/ tests/` — бо `military/` включає `military/routes/`
 > Повний набір (`tests/unit/` + `test_speed.py`, без torch-файлів): **11052 passed / 80 failed / 141 errors / 32 skipped**, 1:54:09 — **Docker був вимкнений**, тож майже всі errors/failed — `ConnectionRefused` до Postgres (умова середовища, не регресія).
 > Перезапуск усіх 33 файлів, що впали, після старту Docker: **1083 passed / 4 failed** (13:03). Решта 4 — уже відомі: `test_batch_endpoints::test_unlimited_max` і `test_enterprise_features::test_monitoring_page_has_auto_refresh` (ISS-099, клас «д»), `test_failover::test_known_row_appears_in_mirror_after_export` (блокер K-473), `test_pharma::test_screen_large_library_performance` (поріг калібровано на «Найкращій продуктивності», П6).
 > `test_specnaz_guard` у повному прогоні знову 10 failed, окремо 66/66 — ISS-083 відтворюється, лишається відкритим. `test_wasm_simd_accuracy` і `test_core_freeze_integrity` — зелені в повному прогоні (підтверджує закриття ISS-037/038).
+
+### 🟡 OPEN — ISS-107
+**Назва:** `web-platform`: після оновлення Next.js `npm audit --omit=dev` ще показує дві high-вразливості — `follow-redirects` 1.16.0–1.16.1 і `zod` <4.6.6
+**Де:** `web-platform/package-lock.json` (транзитивні/прямі залежності; Next.js у звіті більше немає).
+**Відтворення:** `cd web-platform && npm audit --omit=dev`.
+**Корінь / клас:** залежності не оновлювались разом з аудитом; блокер K-473 перелічував лише Next.js.
+**Ризик:** HIGH за npm-класифікацією, до деплою (продакшену й користувачів немає). `zod` — валідація вводу, мажорна межа 4.x може змінити API; тому не `npm audit fix` наосліп у цьому проході.
+**Статус:** відкрито — наступний крок: `npm audit fix` без `--force`, потім `tsc --noEmit` + Jest + `next build`.
+
+### ✅ FIXED — ISS-106
+**Назва:** `web-platform` на `next@16.4.0` — критичний RCE (GHSA-2464-fhr4-w9xw), блокер деплою K-473
+**Де:** `web-platform/package.json`, `package-lock.json`.
+**Відтворення (до):** `node -p "require('./web-platform/node_modules/next/package.json').version"` → `16.4.0` (ISS-098).
+**Корінь / клас:** у двох фронтендах версію Next.js оновлювали окремо (`medicine-portal` уже мав 16.4.5) — та сама пастка, що ~20 SDK-копій.
+**Статус / верифікація (21.11.2026):** `npm install next@16.4.5` (без `--force`) → `^16.4.5`, встановлено 16.4.5; `npx tsc --noEmit` exit 0; Jest **828/828** (33 suites); `next build` EXIT=0; Next.js зник з `npm audit --omit=dev`. **Рівень 4 (живий контейнер `absolute-web-platform` :3001) НЕ перевірено** — контейнер не запущений, образ не перезбирався.
 
 ### ✅ FIXED — ISS-105
 **Назва:** повний юніт-прогін стартує без Postgres/Redis і 2 години міряє середовище замість коду
