@@ -67,8 +67,8 @@ $PY -m pytest tests/unit/test_<тема>.py -q --tb=short
 $PY scripts/verify_core_freeze.py && $PY scripts/verify_paper_spec.py && \
   $PY scripts/verify_paper09_tables.py && $PY scripts/run_i8_consensus.py
 
-# 5.3 повний юніт-набір
-$PY -m pytest tests/unit/ tests/performance/test_speed.py \
+# 5.3 повний юніт-набір (preflight — ISS-105: без Docker 2 год прогону марні)
+$PY scripts/test_preflight.py && $PY -m pytest tests/unit/ tests/performance/test_speed.py \
   --ignore=tests/unit/test_quantum_autograd.py --ignore=tests/unit/test_aqinn.py -q --tb=line
 
 # 5.4 живий сервіс (перезбирати той, що змінювався: api / web / holomisha)

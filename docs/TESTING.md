@@ -50,6 +50,7 @@ see their own directories). `tests/audit/` documents known open bugs
 ```bash
 # Full unit smoke run (всі 318 файлів tests/unit/ + test_speed.py):
 PYTHON=".venv/Scripts/python.exe"
+$PYTHON scripts/test_preflight.py &&   # ISS-105: без Postgres/Redis — стоп; друкує план живлення
 TEST_MODE=true PYTHONIOENCODING=utf-8 $PYTHON -m pytest tests/unit/ tests/performance/test_speed.py \
   --ignore=tests/unit/test_quantum_autograd.py \
   --ignore=tests/unit/test_aqinn.py \
@@ -111,6 +112,7 @@ TEST_MODE=true PYTHONIOENCODING=utf-8 $PYTHON -m pytest \
 | `test_license_path_registration.py` | 17 | AST guard: every route calling a free-tier gate must have its prefix in `_OPTIONAL_LICENSE_PATHS` **and** `_EXEMPT_PATHS` (ISS-090/093 — інакше 402 або 403 на валідному ключі) |
 | `test_non_finite_body_returns_422.py` | 17 | ISS-091 guard: a body with the `NaN`/`Infinity` literal must give 422 with a strictly-JSON body, not 500 — repo-wide, raw bytes required to reach the path |
 | `test_docs_match_deployment.py` | 14 | ISS-096 guard: the docs CLAUDE.md imports (`ARCHITECTURE`/`AUTH_LIMITATIONS`/`ENVIRONMENT`) must not contradict the real `CMD` in `Dockerfile.prod` — `--preload` mentions pinned by content AND by count, worker count compared with `--workers` |
+| `test_test_preflight.py` | 2 | ISS-105: `scripts/test_preflight.py` blocks the full run without Postgres/Redis unless `--allow-no-db`; power plan parsed from cp866 `powercfg` output |
 | `test_issues_journal_registry.py` | 4 | ISS-103 guard: `docs/ISSUES_JOURNAL.md` Розділ 0 matches `scripts/journal_index.py`; no ID both open and closed, no ID without a status, no gaps, no U+FFFD |
 
 **JWT lifecycle:** `ExpiredSignatureError`/`InvalidTokenError` → **401** (RFC 7235: authentication failure ≠ authorization denial, який лишається **403**).
