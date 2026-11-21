@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Швидкі запобіжники перед комітом (ISS-104: повний набір після c1e9ab9
+# не запускали, і запобіжник ISS-071 тиждень стояв червоним).
+# Вмикання (одноразово):  git config core.hooksPath scripts/hooks
+# Ручний запуск:          bash scripts/hooks/pre-commit --all
+# Пропуск — лише за прямим проханням Винахідника (ENGINEERING_GUIDE: без --no-verify).
+set -u
+cd "$(git rev-parse --show-toplevel)" || exit 1
+PY=.venv/Scripts/python.exe
+[ -x "$PY" ] || PY=.venv/bin/python
+export PYTHONIOENCODING=utf-8 TEST_MODE=true
+
+if [ "${1:-}" != "--all" ]; then
+  staged=$(git diff --cached --name-only --diff-filter=ACMRD)
+  echo "$staged" | grep -qE '^(core/|engines/|aqoe_engine/|demonstration/|kernel/|api/|scripts/|tests/unit/|docs/ISSUES_JOURNAL\.md|Dockerfile\.prod|docs/(ARCHITECTURE|AUTH_LIMITATIONS|ENVIRONMENT)\.md)' \
+    || exit 0
+fi
+
+fail=0
+run() { echo "== $1"; shift; "$@" >/tmp/.absolute_guard.log 2>&1 || { tail -15 /tmp/.absolute_guard.log; fail=1; }; }
+
+run "заморожене ядро"      "$PY" scripts/verify_core_freeze.py
+run "специфікація paper"   "$PY" scripts/verify_paper_spec.py
+run "I8 консенсус рушіїв"  "$PY" scripts/run_i8_consensus.py
+run "реєстр журналу"       "$PY" scripts/journal_index.py --check
+run "AST/док-запобіжники"  "$PY" -m pytest -q --tb=line -p no:cacheprovider \
+    tests/unit/test_qubo_delta_identities.py \
+    tests/unit/test_issues_journal_registry.py \
+    tests/unit/test_core_freeze_integrity.py \
+    tests/unit/test_docs_match_deployment.py \
+    tests/unit/test_license_path_registration.py
+
+if [ $fail -ne 0 ]; then
+  echo "pre-commit: запобіжник червоний — коміт зупинено (повний набір: docs/TESTING.md)."
+  exit 1
+fi
+echo "pre-commit: усі запобіжники зелені."

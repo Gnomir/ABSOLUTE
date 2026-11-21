@@ -137,6 +137,7 @@ git commit -m "<fix|feat|docs>(<scope>): <що і чому>"
 | Порт не відповідає після `wsl --shutdown` | `docker restart <container>` |
 | Docker «500 Internal Server Error» | `~/.wslconfig`: `memory=6GB`, `swap=2GB` → `wsl --shutdown` |
 | Місце на диску | `docker builder prune -f` |
+| Запобіжники перед комітом (ISS-104) | одноразово `git config core.hooksPath scripts/hooks`; вручну `bash scripts/hooks/pre-commit --all` (~30 с: freeze, paper spec, I8, реєстр журналу, AST-запобіжники). Не замінює крок 5.3 |
 | Перед деплоєм | `$PY scripts/check_production_ready.py` + блокери в `docs/ROADMAP_PHASES.md` |
 
 Контейнери: `absolute-api` :8000 · `absolute-web` (medicine-portal) :3000 ·

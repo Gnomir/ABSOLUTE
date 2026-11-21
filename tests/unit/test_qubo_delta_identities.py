@@ -136,7 +136,20 @@ def _flip_impls(Q):
             lambda x, i: csr.flip_delta_csr(x, i),
         "VerboseQUBO._flip_delta":
             lambda x, i: vq._flip_delta(Q, x, N, i),
+        # vectorised over all i (ISS-101); judged here like every other copy
+        "classical_sufficiency_screen._flip_deltas":
+            lambda x, i: float(_vec_flip(Q, x)[i]),
     }
+
+
+def _vec_flip(Q, x):
+    import numpy as _np
+    from core.classical_sufficiency_screen import _flip_deltas
+    Qa = _np.asarray(Q, dtype=_np.float64)
+    S = Qa + Qa.T
+    _np.fill_diagonal(S, 0.0)
+    xa = _np.asarray(x, dtype=_np.float64)
+    return _flip_deltas(_np.diag(Qa).copy(), S @ xa, xa)
 
 
 # -- I: the identities, exhaustively ----------------------------------------
@@ -215,6 +228,7 @@ _REGISTERED_DEFS = {
     ("core/csr_qubo.py", "flip_delta_csr_fast"),
     ("demonstration/np_hard_verbose_log.py", "_swap_delta"),
     ("demonstration/np_hard_verbose_log.py", "_flip_delta"),
+    ("core/classical_sufficiency_screen.py", "_flip_deltas"),
     # NOT the x^T Q x identity -- different problems, different definitions:
     # QAP permutation two-exchange (flow/dist matrices, no QUBO Q), the
     # cardinality-preserving in/out swap, and MaxSAT clause weights.
